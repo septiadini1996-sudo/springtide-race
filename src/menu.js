@@ -129,8 +129,9 @@ export function drawMenu(ctx, standings, champStarted) {
   drawCarSideFlat(ctx, 700, 210, 480, '#F97A1E', 0);
   text(ctx, '18 CARS • 18 TRACKS • 147 CORNERS • 24 RIVALS • 24 PARTS • 3 CUPS', 44, 226, 22, PALETTE.ink);
   text(ctx, 'Brake early to bank heat. Burn it to pass. Each lap the sea takes more of the track.', 44, 262, 19, PALETTE.ink, FONT_BODY);
-  text(ctx, champStarted ? 'ENTER — NEXT RACE' : 'ENTER — START THE CHAMPIONSHIP', 44, 330, 30, PALETTE.maroon);
-  text(ctx, 'A — THE ALMANAC', 44, 372, 20, PALETTE.teal, FONT_BODY);
+  const TOUCH = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+  text(ctx, champStarted ? (TOUCH ? 'TAP — NEXT RACE' : 'ENTER — NEXT RACE') : (TOUCH ? 'TAP — START THE CHAMPIONSHIP' : 'ENTER — START THE CHAMPIONSHIP'), 44, 330, 30, PALETTE.maroon);
+  text(ctx, TOUCH ? 'TAP HERE — THE ALMANAC' : 'A — THE ALMANAC', 44, 372, 20, PALETTE.teal, FONT_BODY);
   // Track tiles, nine across, two down.
   TRACKS.forEach((t, i) => {
     const col = i % 9;
@@ -142,7 +143,8 @@ export function drawMenu(ctx, standings, champStarted) {
     text(ctx, `${t.corners}`, x + 112, y + 34, 22, PALETTE.gold, FONT, 'right');
     text(ctx, t.name, x + 62, y + 96, 12, PALETTE.cream, FONT, 'center');
   });
-  text(ctx, 'CONTROLS: ↑ THROTTLE • ↓ BRAKE (BANK HEAT) • SPACE BURN HEAT • ← → STEER', 44, 716, 17, PALETTE.ink, FONT_BODY);
+  const TOUCH2 = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+  text(ctx, TOUCH2 ? 'TOUCH: ◀ ▶ STEER • HOLD GAS TO DRIVE • BRAKE BEFORE CORNERS TO BANK HEAT • BURN TO BOOST PAST RIVALS' : 'CONTROLS: ↑ THROTTLE • ↓ BRAKE (BANK HEAT) • SPACE BURN HEAT • ← → STEER', 44, 716, 17, PALETTE.ink, FONT_BODY);
   if (champStarted && standings) {
     const top = standings.slice(0, 3).map((s, i) => `${i + 1}. ${s.name} ${s.points}`).join('   ');
     text(ctx, `STANDINGS: ${top}`, 44, 762, 17, PALETTE.maroon, FONT_BODY);
