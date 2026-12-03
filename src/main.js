@@ -20,6 +20,45 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+// Pointer / touch (playtest fix, 4 Dec): the drawn buttons were pictures
+// only — nothing in the game ever listened for a click or a tap, and the
+// results screen's GARAGE button had no key either. Every drawn button
+// below now answers a tap at the exact rect it is drawn in.
+function canvasPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+}
+canvas.addEventListener('pointerdown', (e) => {
+  const { x, y } = canvasPoint(e);
+  if (screen === 'menu') {
+    const n = menuLabels(champ.raceIndex > 0 || champ.medals > 0).length;
+    for (let i = 0; i < n; i++) {
+      const top = 330 + i * 52 - 36;
+      if (x >= 36 && x <= 506 && y >= top && y <= top + 48) { menuIndex = i; handleKey('Enter'); return; }
+    }
+  } else if (screen === 'results') {
+    const by = 736, rx = 606;
+    if (y >= by && y <= by + 46) {
+      if (x >= rx && x <= rx + 190) { handleKey('Enter'); return; }        // NEXT RACE
+      if (x >= rx + 206 && x <= rx + 356) { handleKey('KeyR'); return; }  // RETRY
+      if (x >= rx + 372 && x <= rx + 522) { screen = 'garage'; return; }  // GARAGE — drawn all along, reachable at last
+    }
+  } else if (screen === 'garage' || screen === 'almanac' || screen === 'help') {
+    screen = 'menu'; // a tap anywhere goes back, like ESC/ENTER do
+  } else if (screen === 'race') {
+    if (paused) {
+      const W = canvas.width, H = canvas.height;
+      if (x >= W / 2 - 260 && x <= W / 2 + 260) {
+        if (y >= H / 2 + 17 && y < H / 2 + 51) handleKey('Escape');       // RESUME
+        else if (y >= H / 2 + 51 && y < H / 2 + 85) handleKey('KeyR');    // RESTART
+        else if (y >= H / 2 + 85 && y <= H / 2 + 119) handleKey('KeyQ');  // QUIT TO MENU
+      }
+    } else {
+      handleKey('Escape'); // a tap on the road pauses — the touch player's way into the menus
+    }
+  }
+});
+
 function freshChamp() {
   return {
     raceIndex: 0,
