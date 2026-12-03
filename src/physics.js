@@ -5,7 +5,7 @@
 // risk points paid for early brakes, passes, steam-throughs and clean
 // corners.
 import { SEG_LEN, STEP, LAPS, FIELD } from './config.js';
-import { CARS, DRIVERS, BARONS } from './cars.js';
+import { CARS, DRIVERS, BARONS, aiForDriver, BARON_AI } from './cars.js';
 import { BARON_RACES } from './tracks.js';
 
 function hash01(n) {
@@ -74,6 +74,7 @@ export function createRace(track, seed = 7, options = {}) {
       z: -(i + 1) * 260, x: (i % 2 === 0 ? -0.4 : 0.4), speed: 0, lap: 1,
       finished: false, finishTime: 0, lapStart: 0, lapTimes: [],
       skill: 0.9 + rnd() * 0.09,
+      ai: aiForDriver(driver.name),
     });
   });
   if (baron) {
@@ -83,19 +84,14 @@ export function createRace(track, seed = 7, options = {}) {
     b.driver = baron.name;
     b.skill = 1.0;
     b.def = CARS[3];
+    b.ai = BARON_AI;
   }
-  // Traffic: slow causeway vehicles sharing the road.
-  const traffic = [];
-  const kinds = ['van', 'truck', 'car', 'cart'];
-  for (let i = 0; i < 12; i += 1) {
-    traffic.push({
-      z: rnd() * road.totalLength, x: (rnd() - 0.5) * 1.1, speed: 55 + rnd() * 30,
-      kind: kinds[Math.floor(rnd() * kinds.length)], w: 0.34,
-    });
-  }
+  // No traffic (v11, Cio's order): the road belongs to the field —
+  // the hero and the seven named rivals, every one a sports car
+  // from the eighteen. Nothing generic shares the asphalt.
   const cut2 = 41 + Math.floor(rnd() * 32); // 41..72 km/h, the lap-2 flood cut
   return {
-    track, road, racers, traffic, seed,
+    track, road, racers, seed,
     player: racers[0],
     raceIndex, baron,
     phase: 'countdown', countdown: 3.2, time: 0,
@@ -133,6 +129,183 @@ function segAt(race, z) {
   const n = race.road.segments.length;
   const idx = Math.floor(z / SEG_LEN) % n;
   return race.road.segments[(idx + n) % n];
+}
+
+// ---------------------------------------------------------------------------
+// Separation (v11, Cio's order: cars must never pass through each
+// other). A car owns a footprint of road: CAR_LEN long, CAR_WID
+// wide (x units — two rendered half-widths at racing depth). Two
+// cars OVERLAP when their gap is under CAR_LEN and their lateral
+// offset is under CAR_WID. resolveCollisions runs every step and
+// guarantees that state never survives: a smooth check-up first
+// (a follower closing in the same lane sheds speed in proportion
+// to the spare gap, so the gap can shrink but never slam shut),
+// then a separation relaxation — cars slide apart laterally, and
+// where the road gives no lateral room the follower gives way
+// longitudinally. The player is in the same system: rivals check
+// up behind the player instead of ghosting through, and a player
+// who runs into a rival's rear is checked up and feels the shake.
+export const CAR_FOOTPRINT = { len: 235, wid: 0.6 };
+
+/** Race distance: laps completed plus position — the ordering axis. */
+export function raceDist(race, r) {
+  return (r.lap - 1) * race.road.totalLength + r.z;
+}
+
+/** Move a racer along the distance axis by delta (separation pushes
+ * only), keeping lap bookkeeping consistent across the line. */
+function shiftDist(race, r, delta) {
+  const L = race.road.totalLength;
+  const d = raceDist(race, r) + delta;
+  let lap = Math.floor(d / L) + 1;
+  if (lap < 1) lap = 1; // still on the grid side of the line: z stays negative
+  if (lap < r.lap) { // pushed back over the line: un-count the lap
+    r.lapTimes.length = Math.max(0, lap - 1);
+    r.lapStart = race.time;
+  }
+  r.lap = lap;
+  r.z = d - (lap - 1) * L;
+}
+
+/** The nearest car ahead of r on the road, and the gap to it. */
+function carAhead(race, r) {
+  const d = raceDist(race, r);
+  let car = null;
+  let gap = Infinity;
+  for (const o of race.racers) {
+    if (o === r) continue;
+    const g = raceDist(race, o) - d;
+    if (g > 0 && g < gap) { gap = g; car = o; }
+  }
+  return car ? { car, gap } : null;
+}
+
+/** The nearest car behind r on the road, and the gap to it. */
+function carBehind(race, r) {
+  const d = raceDist(race, r);
+  let car = null;
+  let gap = Infinity;
+  for (const o of race.racers) {
+    if (o === r) continue;
+    const g = d - raceDist(race, o);
+    if (g > 0 && g < gap) { gap = g; car = o; }
+  }
+  return car ? { car, gap } : null;
+}
+
+function resolveCollisions(race) {
+  // The system resolves against a WORKING footprint a breath larger
+  // than the overlap definition (RL/RW vs CAR_FOOTPRINT): pairs come
+  // to rest ON the boundary otherwise, and the next step's steering
+  // nudges them a hair back inside it. The margin is the difference
+  // between "touching" and "interpenetrating".
+  const RL = CAR_FOOTPRINT.len + 3;
+  const RW = CAR_FOOTPRINT.wid + 0.02;
+  const sorted = [...race.racers].sort((a, b) => raceDist(race, a) - raceDist(race, b));
+  // Check-up: adjacent pairs only (the nearest car ahead is the one
+  // that matters). The allowed excess speed is proportional to the
+  // spare gap, so closing is asymptotic — contact is designed out
+  // before it can happen, for rivals and the player alike.
+  for (let i = 0; i + 1 < sorted.length; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    if (a.finished) continue;
+    const gap = raceDist(race, b) - raceDist(race, a);
+    if (gap >= RL + 520) continue;
+    if (Math.abs(b.x - a.x) >= RW + 0.14) continue;
+    const allowed = b.speed + Math.max(0, gap - RL) * 1.15;
+    if (a.speed > allowed) {
+      a.speed = allowed;
+      if (a.isPlayer && gap < RL + 26) race.shake = Math.max(race.shake, 0.3);
+    }
+  }
+  // Separation: relax every overlapped pair — laterally first (the
+  // follower yields most; the player is nudged least; a finished
+  // car never moves), longitudinally where the road runs out of
+  // width (the follower drops back; a rival rear-ended by the
+  // player is shoved forward instead — the player is never moved).
+  // Roles are re-read per visit: a push can swap a pair's order
+  // mid-pass, and yesterday's leader must not be shoved backward.
+  for (let iter = 0; iter < 6; iter += 1) {
+    let any = false;
+    for (let i = 0; i < sorted.length; i += 1) {
+      for (let j = i + 1; j < sorted.length; j += 1) {
+        let a = sorted[i];
+        let b = sorted[j];
+        if (raceDist(race, b) < raceDist(race, a)) { const t = a; a = b; b = t; }
+        if (a.finished) continue;
+        const gap = raceDist(race, b) - raceDist(race, a);
+        if (gap >= RL) continue;
+        if (Math.abs(b.x - a.x) >= RW) continue;
+        any = true;
+        const latNeed = RW - Math.abs(b.x - a.x);
+        const longNeed = RL - gap;
+        const dir = (b.x - a.x) !== 0 ? Math.sign(b.x - a.x) : (a.x <= b.x ? -1 : 1);
+        let shareA = a.isPlayer ? 0.35 : 0.7;
+        let shareB = b.finished ? 0 : b.isPlayer ? 0.25 : 0.3;
+        const tot = shareA + shareB;
+        shareA /= tot; shareB /= tot;
+        const aLim = a.isPlayer ? 1.28 : 0.85;
+        const bLim = b.isPlayer ? 1.28 : 0.85;
+        a.x = Math.max(-aLim, Math.min(aLim, a.x - dir * latNeed * shareA));
+        if (shareB > 0) b.x = Math.max(-bLim, Math.min(bLim, b.x + dir * latNeed * shareB));
+        a.speed = Math.min(a.speed, b.speed);
+        if (a.isPlayer) race.shake = Math.max(race.shake, 0.4);
+        if (Math.abs(b.x - a.x) < RW) {
+          // Pinned side by side with no width left: longitudinal.
+          if (a.isPlayer) { if (!b.finished) shiftDist(race, b, longNeed); }
+          else shiftDist(race, a, -longNeed);
+        }
+      }
+    }
+    if (!any) break;
+  }
+  // The guarantee: whatever the relaxation left behind — a three-
+  // car squeeze can leave the middle car with NO valid position,
+  // two pairs' pushes cancelling — a room-aware settle ends it
+  // against the strict footprint. Each round takes the DEEPEST
+  // remaining violation in the whole field (adjacent or not) and
+  // moves the car that has room: the follower drops back only
+  // when the road behind it is clear (dropping back can then
+  // create no new violation anywhere); otherwise the leader is
+  // shoved forward, and the shove propagates toward the front of
+  // the field in later rounds until it runs out of cars. The
+  // player is never dropped back while a shove is possible —
+  // a rear-end shove travels forward, like the real thing.
+  for (let round = 0; round < 24; round += 1) {
+    let worst = null;
+    for (let i = 0; i < race.racers.length; i += 1) {
+      for (let j = i + 1; j < race.racers.length; j += 1) {
+        let a = race.racers[i];
+        let b = race.racers[j];
+        if (raceDist(race, b) < raceDist(race, a)) { const t = a; a = b; b = t; }
+        if (a.finished) continue;
+        const gap = raceDist(race, b) - raceDist(race, a);
+        if (gap >= CAR_FOOTPRINT.len) continue;
+        if (Math.abs(b.x - a.x) >= CAR_FOOTPRINT.wid) continue;
+        if (!worst || gap < worst.gap) worst = { a, b, gap };
+      }
+    }
+    if (!worst) break;
+    const { a, b } = worst;
+    const need = CAR_FOOTPRINT.len - worst.gap + 0.5;
+    // Room behind the follower: EVERY laterally-aligned car behind
+    // it must still be clear after the drop — the nearest behind
+    // is not the binding constraint when it is laterally clear but
+    // a car just behind it is aligned (two cars can share nearly
+    // the same distance in different lanes).
+    let canBack = true;
+    for (const o of race.racers) {
+      if (o === a) continue;
+      const g = raceDist(race, a) - raceDist(race, o);
+      if (g <= 0) continue;
+      if (Math.abs(o.x - a.x) < CAR_FOOTPRINT.wid && g - need < CAR_FOOTPRINT.len) { canBack = false; break; }
+    }
+    if (!a.isPlayer && canBack) shiftDist(race, a, -need);
+    else if (!b.finished) { shiftDist(race, b, need); if (a.isPlayer) race.shake = Math.max(race.shake, 0.4); }
+    else shiftDist(race, a, -need); // a finished leader leaves no other room
+    a.speed = Math.min(a.speed, b.speed);
+  }
 }
 
 function showMessage(race, text, secs = 1.4) {
@@ -276,49 +449,121 @@ export function stepRace(race, input) {
     race.cornerId = -1;
   }
   advance(race, player, dt);
-  // Traffic: causeway vehicles edge over when a racer fills their mirror,
-  // and a bump is a tap and a push aside — never a permanent pin.
-  for (const t of race.traffic) {
-    t.z = (t.z + t.speed * dt) % road.totalLength;
-    const dzFwd = ((t.z - player.z) % road.totalLength + road.totalLength) % road.totalLength;
-    if (dzFwd < 460 && Math.abs(t.x - player.x) < 0.6) {
-      const edge = t.x >= player.x ? 0.95 : -0.95;
-      t.x += Math.sign(edge - t.x) * dt * 0.55;
-    }
-    const dz = (t.z - player.z + road.totalLength * 1.5) % road.totalLength - road.totalLength / 2;
-    if (Math.abs(dz) < 120 && Math.abs(t.x - player.x) < 0.42 && player.speed > t.speed) {
-      player.speed = Math.max(t.speed * 0.92, player.speed - 500 * dt);
-      player.x += (player.x >= t.x ? 1 : -1) * 0.06;
-      race.shake = 0.7;
-      race.cornerClean = false;
-    }
-  }
-  // --- Rivals ---
+  // --- Rivals (v11): one racing algorithm, twenty-four parameter
+  // sets (cars.js DRIVER_AI). Each rival reads the road ahead and
+  // brakes for curvature at its own braking point, takes the racing
+  // line (wide entry, apex, home), follows the car ahead at its own
+  // gap, overtakes when its aggression and a clear lane allow, and
+  // defends against a faster follower. The separation pass after
+  // the loop then guarantees the field never interpenetrates.
   for (const r of race.racers) {
     if (r.isPlayer || r.finished) continue;
+    const P = r.ai ?? aiForDriver(r.driver);
     const rseg = segAt(race, r.z);
-    const rMax = toUnits(r.def.topKmh) * r.skill * (r.isBaron ? 1.04 : 1);
-    let target = rMax;
-    for (let i = 0; i < 10; i += 1) {
-      const c = Math.abs(segAt(race, r.z + i * SEG_LEN).curve);
-      if (c >= 3) target = Math.min(target, Math.max(rMax * 0.45, rMax * (1 - c * 0.04)));
-    }
-    if (isFlooded(race, rseg.index, r.lap)) target = Math.min(target, toUnits(floodCapKmh(race, r.lap) + 6));
+    let rMax = toUnits(r.def.topKmh) * r.skill * P.pace * (r.isBaron ? 1.04 : 1);
     // Mild rubber-banding keeps the field honest company.
-    const gap = (player.z + (player.lap - 1) * road.totalLength) - (r.z + (r.lap - 1) * road.totalLength);
-    if (gap > 2600) target *= 1.03;
-    if (gap < -2600) target *= 0.97;
+    const pGap = raceDist(race, player) - raceDist(race, r);
+    if (pGap > 2600) rMax *= 1.03;
+    if (pGap < -2600) rMax *= 0.97;
+    // Corner targets over the driver's own braking lookahead: the
+    // limit for curvature c, plus the speed the driver still allows
+    // itself i segments out (its `shed` shapes the braking zone —
+    // a late braker's allowance stays high until the corner is on
+    // top of it; a patient driver's bleeds away far out).
+    let target = rMax;
+    let cornerSign = 0;
+    let cornerDist = Infinity;
+    for (let i = 0; i < P.look; i += 1) {
+      const c = segAt(race, r.z + i * SEG_LEN).curve;
+      const ac = Math.abs(c);
+      if (ac >= 2) {
+        const limit = rMax * Math.max(0.45, 1 - ac * 0.045) * P.corner;
+        target = Math.min(target, limit + i * P.shed);
+        if (cornerDist === Infinity && ac >= 3) { cornerDist = i; cornerSign = Math.sign(c); }
+      }
+    }
+    // The flood, read at the driver's own distance, paid at its own
+    // rate of rain craft.
+    for (let i = 0; i < P.floodLook; i += 1) {
+      if (isFlooded(race, segAt(race, r.z + i * SEG_LEN).index, r.lap)) {
+        target = Math.min(target, toUnits(floodCapKmh(race, r.lap) + 6 + P.wet) + i * P.shed * 0.7);
+        break;
+      }
+    }
+    // The car ahead: follow at the driver's gap, or pass it.
+    const ahead = carAhead(race, r);
+    let passing = false;
+    let passSide = 0;
+    if (ahead && ahead.gap < 1500) {
+      const lead = ahead.car;
+      const wantPass = target > lead.speed * 1.015 && ahead.gap < P.follow * (1.1 + P.aggro);
+      if (wantPass) {
+        // A pass is on only if a lane exists: room on a side,
+        // inside the road, and no third car already standing in it.
+        const pref = (r.x - lead.x) >= 0 ? 1 : -1;
+        for (const side of [pref, -pref]) {
+          const laneX = lead.x + side * (CAR_FOOTPRINT.wid + 0.17);
+          if (Math.abs(laneX) > 0.82) continue;
+          let blocked = false;
+          for (const o of race.racers) {
+            if (o === r || o === lead) continue;
+            const og = raceDist(race, o) - raceDist(race, r);
+            if (og > -170 && og < ahead.gap + 280 && Math.abs(o.x - laneX) < CAR_FOOTPRINT.wid) { blocked = true; break; }
+          }
+          if (!blocked) { passing = true; passSide = side; break; }
+        }
+      }
+      if (!passing) {
+        // Follow: match the leader's speed, easing off a breath as
+        // the gap closes under the driver's chosen following gap.
+        const under = ahead.gap < P.follow;
+        target = Math.min(target, lead.speed * (under ? 0.965 : 1.0) + Math.max(0, ahead.gap - P.follow) * 0.06);
+      }
+    }
+    // Speed, approached at the driver's own rates.
     const prevSpeed = r.speed;
-    r.speed += Math.sign(target - r.speed) * Math.min(Math.abs(target - r.speed), 120 * dt);
+    const rate = target < r.speed ? P.decel : P.accel;
+    r.speed += Math.max(-rate * dt, Math.min(rate * dt, target - r.speed));
     if ((prevSpeed - r.speed) / dt > 90 && r.speed > toUnits(70)) addMarks(race, r);
     const rCurve = rseg.curve;
     const rYawTarget = Math.abs(rCurve) >= 3 ? Math.sign(rCurve) * Math.min(0.85, Math.abs(rCurve) / 6) * Math.min(1, r.speed / toUnits(120)) : 0;
     r.yaw = (r.yaw ?? 0) + (rYawTarget - (r.yaw ?? 0)) * Math.min(1, dt * 5);
     if (Math.abs(r.yaw) > 0.5 && r.speed > toUnits(85)) addMarks(race, r);
-    r.x += Math.sin(race.time * 0.7 + r.z * 0.001) * dt * 0.12 - rseg.curve * dt * 0.2;
+    // --- The line ---
+    let desiredX;
+    if (passing && ahead) {
+      desiredX = ahead.car.x + passSide * (CAR_FOOTPRINT.wid + 0.17);
+    } else if (P.mirror && Math.abs(raceDist(race, player) - raceDist(race, r)) < 1600) {
+      desiredX = player.x * 0.92; // Lena Fischer shadows the player's line
+    } else if (cornerDist !== Infinity) {
+      // Wide on entry, cut to the apex as the corner arrives.
+      const t = Math.min(1, cornerDist / 7);
+      desiredX = cornerSign * P.lineOut * t - cornerSign * P.lineIn * (1 - t);
+    } else if (Math.abs(rCurve) >= 2) {
+      desiredX = -Math.sign(rCurve) * P.lineIn;
+    } else {
+      desiredX = P.home;
+    }
+    // In the tow and not yet passing: tuck in behind the leader.
+    if (ahead && !passing && ahead.gap < P.follow * 1.25) {
+      desiredX = desiredX * 0.35 + ahead.car.x * 0.65;
+    }
+    // Defence: a faster car right behind shades the line toward it.
+    if (P.defend > 0) {
+      const behind = carBehind(race, r);
+      if (behind && behind.gap < 520 && behind.car.speed > r.speed * 1.01) {
+        desiredX += Math.sign(behind.car.x - r.x) * P.defend * 0.22;
+      }
+    }
+    if (P.wander > 0) desiredX += Math.sin(race.time * 0.7 + r.z * 0.001) * P.wander;
+    desiredX = Math.max(-0.85, Math.min(0.85, desiredX));
+    const steerStep = Math.max(-P.steer * dt, Math.min(P.steer * dt, desiredX - r.x));
+    r.x += steerStep - rseg.curve * dt * 0.2; // the corner's push, as before
     r.x = Math.max(-0.85, Math.min(0.85, r.x));
     advance(race, r, dt);
   }
+  // No interpenetration (v11): check-ups first, then separation.
+  resolveCollisions(race);
   // Position and passes.
   const dist = (r) => (r.lap - 1) * road.totalLength + r.z;
   const order = [...race.racers].sort((a, b) => dist(b) - dist(a));

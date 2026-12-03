@@ -76,29 +76,71 @@ function drawMinimap(ctx, race) {
   ctx.strokeStyle = 'rgba(245,198,29,0.55)';
   ctx.lineWidth = 2;
   ctx.stroke();
-  // The loop: a slate base line, cyan where the player has already run.
+  // The loop (v10, circuit pass): the outline is unmistakably a
+  // CLOSED CIRCUIT — a ribbon with a dark casing under a slate
+  // centre line, cyan where the player has already run, a
+  // checkered start/finish marker on the line itself, and a
+  // direction chevron a quarter of the way round, so the lap's
+  // circulation reads at a glance.
   const total = race.road.segments.length;
   const pIdx = Math.min(pts.length - 1, Math.floor((race.player.z / race.road.totalLength) * total));
   ctx.lineJoin = 'round';
+  const traceLoop = (from, to) => {
+    ctx.beginPath();
+    for (let i = from; i <= to; i += 1) {
+      if (i === from) ctx.moveTo(px(pts[i]), py(pts[i])); else ctx.lineTo(px(pts[i]), py(pts[i]));
+    }
+    if (from === 0 && to === pts.length - 1) ctx.closePath();
+    ctx.stroke();
+  };
+  ctx.strokeStyle = 'rgba(4,20,44,0.65)';
+  ctx.lineWidth = 9;
+  traceLoop(0, pts.length - 1);
   ctx.strokeStyle = 'rgba(226,236,240,0.4)';
   ctx.lineWidth = 6;
-  ctx.beginPath();
-  pts.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(px(p), py(p)); else ctx.lineTo(px(p), py(p));
-  });
-  ctx.closePath();
-  ctx.stroke();
+  traceLoop(0, pts.length - 1);
   if (pIdx > 0) {
     ctx.strokeStyle = PALETTE.teal;
-    ctx.beginPath();
-    for (let i = 0; i <= pIdx; i += 1) {
-      if (i === 0) ctx.moveTo(px(pts[i]), py(pts[i])); else ctx.lineTo(px(pts[i]), py(pts[i]));
-    }
-    ctx.stroke();
+    traceLoop(0, pIdx);
   }
-  // Start tick.
-  ctx.fillStyle = PALETTE.cream;
-  ctx.fillRect(px(pts[0]) - 2, py(pts[0]) - 2, 4, 4);
+  // Direction chevron at the quarter point, aligned to the loop's
+  // own heading there.
+  {
+    const k = Math.floor(pts.length * 0.25);
+    const a = pts[Math.max(0, k - 1)];
+    const b = pts[Math.min(pts.length - 1, k + 1)];
+    const ang = Math.atan2(py(b) - py(a), px(b) - px(a));
+    const cxm = px(pts[k]);
+    const cym = py(pts[k]);
+    ctx.save();
+    ctx.translate(cxm, cym);
+    ctx.rotate(ang);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-3.5, -4);
+    ctx.lineTo(-1, 0);
+    ctx.lineTo(-3.5, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  // The start/finish marker: a tiny 2×2 chequer on the line,
+  // ringed in gold — the same line the road paints at segment 0.
+  {
+    const sx = px(pts[0]);
+    const sy = py(pts[0]);
+    const q = 3;
+    ctx.fillStyle = '#101318';
+    ctx.fillRect(sx - q, sy - q, q, q);
+    ctx.fillRect(sx, sy, q, q);
+    ctx.fillStyle = '#F3EFE2';
+    ctx.fillRect(sx, sy - q, q, q);
+    ctx.fillRect(sx - q, sy, q, q);
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(sx - q - 1, sy - q - 1, q * 2 + 2, q * 2 + 2);
+  }
   // The nearest rival's dot, in her colours with a cream ring.
   const nr = race.nearest?.racer;
   if (nr) {

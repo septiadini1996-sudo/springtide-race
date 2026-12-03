@@ -135,7 +135,7 @@ function input() {
   };
 }
 
-// Screenshot staging: ?shot=opener|baron|almanac|finish|action
+// Screenshot staging: ?shot=opener|baron|almanac|finish|action|bend|brake|startline
 // (&age=<seconds> advances the staged steam, for sequence strips)
 const shotParams = new URLSearchParams(location.search);
 const shotName = shotParams.get('shot');

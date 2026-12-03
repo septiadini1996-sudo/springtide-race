@@ -22,6 +22,25 @@ function shade(hex, f) {
   return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
 }
 
+/** The road's tone at one segment (v10, Cio's silk order): two
+ * slow waves and a whisper of hash, interpolated between two close
+ * blues of the locked road family (#6486AC). Adjacent strips never
+ * differ by more than a percent or two, so the surface reads as ONE
+ * continuous sheet with broad tonal drift — the v9 two-colour
+ * alternation, though subtle, still stepped strip to strip, and at
+ * judging size a step is a band. */
+function roadTone(idx) {
+  const t = 0.5
+    + 0.30 * Math.sin(idx * 0.055)
+    + 0.14 * Math.sin(idx * 0.013 + 1.7)
+    + 0.10 * (hash01(idx * 3.71) - 0.5);
+  const k = Math.max(0, Math.min(1, t));
+  const r = Math.round(97 + (108 - 97) * k);
+  const g = Math.round(131 + (142 - 131) * k);
+  const b = Math.round(169 + (180 - 169) * k);
+  return `rgb(${r},${g},${b})`;
+}
+
 /** The v8 car system — built by the MEASUREMENT-SHEET method (Luna's,
  * adopted 3 Dec 2026): proportions are numbers measured from the
  * reference frame and its tight hero crop, the view is REAR
@@ -464,6 +483,19 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
   const detail = w >= 110 ? 2 : w >= 48 ? 1 : 0;
   const tone = (f) => shade(color, f);
 
+  // -- Contact (v11 grounding): first a compact contact patch
+  // pressed under the tyre line — sized to the wheel track, its
+  // lower edge kissing the road plane at baseY — so the car reads
+  // as WEIGHT on the asphalt at every distance. (The pooled shadow
+  // below softens with range until, on a small distant car, its
+  // vertical extent rounds to nothing and the car floats; this
+  // patch has a floor size and cannot vanish.)
+  {
+    ctx.fillStyle = 'rgba(9,11,17,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - Math.max(w * 0.026, 1.5), w * 0.465, Math.max(w * 0.030, 1.7), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // -- Contact: a pooled, soft-edged shadow, darkest at the centre,
   // spilling ≈8% past the silhouette so the car sits IN the road.
   {
@@ -1403,52 +1435,6 @@ function drawSheen(ctx, cx, baseY, w, strength, brakeGlow) {
   }
 }
 
-function drawTrafficRear(ctx, cx, baseY, w, kind, seedN) {
-  const tones = ['#D7E2EA', '#9DB8D2', '#F2D98C', '#B9D2B0'];
-  const color = tones[Math.floor(hash01(seedN) * tones.length)];
-  const h = w * (kind === 'truck' ? 0.74 : kind === 'van' ? 0.62 : 0.46);
-  const x = cx - w / 2;
-  const y = baseY - h;
-  ctx.fillStyle = 'rgba(20,16,12,0.25)';
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY - 1, w * 0.52, h * 0.06, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Body with a firm outline, a lit roof edge and a shaded lower band.
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h * 0.94, w * 0.04);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(13,26,46,0.75)';
-  ctx.lineWidth = Math.max(1.2, w * 0.014);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.30)';
-  ctx.fillRect(x + w * 0.03, y + h * 0.03, w * 0.94, h * 0.05);
-  ctx.fillStyle = 'rgba(0,0,0,0.10)';
-  ctx.fillRect(x + w * 0.02, y + h * 0.68, w * 0.96, h * 0.26);
-  // Two rear windows with a centre pillar and dark frames.
-  ctx.fillStyle = 'rgba(14,40,70,0.62)';
-  ctx.fillRect(x + w * 0.10, y + h * 0.13, w * 0.36, h * 0.30);
-  ctx.fillRect(x + w * 0.54, y + h * 0.13, w * 0.36, h * 0.30);
-  ctx.strokeStyle = 'rgba(13,26,46,0.5)';
-  ctx.lineWidth = Math.max(1, w * 0.008);
-  ctx.strokeRect(x + w * 0.10, y + h * 0.13, w * 0.36, h * 0.30);
-  ctx.strokeRect(x + w * 0.54, y + h * 0.13, w * 0.36, h * 0.30);
-  // Panel seam, number plate, bumper, lights, wheels.
-  ctx.fillStyle = 'rgba(13,26,46,0.35)';
-  ctx.fillRect(x + w * 0.06, y + h * 0.52, w * 0.88, Math.max(1, h * 0.02));
-  ctx.fillStyle = '#FFF3D6';
-  ctx.fillRect(x + w * 0.40, y + h * 0.58, w * 0.20, h * 0.10);
-  ctx.strokeRect(x + w * 0.40, y + h * 0.58, w * 0.20, h * 0.10);
-  ctx.fillStyle = '#2A2E33';
-  ctx.fillRect(x + w * 0.02, y + h * 0.86, w * 0.96, h * 0.08);
-  ctx.fillStyle = '#D8402E';
-  ctx.fillRect(x + w * 0.05, y + h * 0.72, w * 0.12, h * 0.08);
-  ctx.fillRect(x + w * 0.83, y + h * 0.72, w * 0.12, h * 0.08);
-  ctx.fillStyle = '#17181A';
-  ctx.fillRect(x + w * 0.04, baseY - h * 0.14, w * 0.12, h * 0.14);
-  ctx.fillRect(x + w * 0.84, baseY - h * 0.14, w * 0.12, h * 0.14);
-}
-
 /** A round canopy tree (v6): a short trunk under overlapping green
  * blobs, with a soft shadow pooled at its base. */
 function drawCanopyTree(ctx, x, baseY, hgt, seed) {
@@ -1567,17 +1553,24 @@ function drawPalm(ctx, x, baseY, hgt, seed) {
  * with a few panes lit warm (dimmer down the side face), roof
  * furniture (a water tank or an AC block), a soft ground shadow,
  * and greenery at the base. `d` is one projected road segment. */
-function drawSideBuilding(ctx, d, side, seedV, town = false) {
+function drawSideBuilding(ctx, d, side, seedV, town = false, far = false) {
   const hues = ['#B9CFE6', '#A5C2E0', '#CBDCEF'];
-  const base = hues[d.idx % 3];
-  const bh = d.scale * 430 * (0.5 + hash01(d.idx * (side < 0 ? 1 : 77)));
+  // The FAR ROW (v10, building pass) is the same architecture read
+  // through haze: paler, a touch smaller, its base lifted onto the
+  // farther ground plane behind the street wall — three depths of
+  // city (street wall / mid row / far row) under the skyline.
+  const base = far ? shade(hues[d.idx % 3], 0.30) : hues[d.idx % 3];
+  let bh = d.scale * 430 * (0.5 + hash01(d.idx * (side < 0 ? 1 : 77)));
+  if (far) bh *= 0.78;
+  else if (seedV > 0.82) bh *= 1.35; // now and then a taller slab among the low-rises
   const bw = d.scale * (side < 0 ? 470 : 430);
   // Town buildings (v8 circuit pass) stand HARD against the
   // roadside rail — face at 1.24 half-widths, no sand gap — where
-  // the far-bank buildings keep their 1.5 offset.
-  const off = town ? 1.24 : 1.5;
+  // the far-bank buildings keep their 1.5 offset, and the far row
+  // (v10) stands behind them at 2.02.
+  const off = far ? 2.02 : town ? 1.24 : 1.5;
   const x0 = side < 0 ? d.cxr - d.halfW * off - bw : d.cxr + d.halfW * off;
-  const y1 = d.projY;
+  const y1 = far ? d.projY - d.scale * 52 : d.projY;
   const top = y1 - bh;
   const tag = side < 0 ? 0 : 900;
   // Soft ground shadow pooled at the base.
@@ -1614,8 +1607,46 @@ function drawSideBuilding(ctx, d, side, seedV, town = false) {
   ctx.fillRect(x0, top, bw, bh * 0.07);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.fillRect(x0, top, bw, Math.max(1, bh * 0.014));
+  // ROOFLINE VARIETY (v10, building pass): no two plots cap the
+  // same way — a set-back penthouse on some, a stepped parapet on
+  // others, a proud cornice band on the rest — so the street wall's
+  // skyline jitters the way a real coast town's does. (The far row
+  // keeps its plain cap: at its depth a cap is all that reads.)
+  if (!far) {
+    const roofKind = hash01(d.idx * 7.13 + tag);
+    if (roofKind > 0.66 && bh > 90) {
+      // Penthouse: a smaller block set back on the roof, capped,
+      // with one lit slit of window.
+      const pw2 = bw * 0.46;
+      const ph2 = bh * 0.10;
+      const px2 = x0 + bw * 0.16;
+      ctx.fillStyle = shade(base, -0.05);
+      ctx.fillRect(px2, top - ph2, pw2, ph2);
+      ctx.fillStyle = shade(base, -0.18);
+      ctx.fillRect(px2, top - ph2, pw2, ph2 * 0.22);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(px2, top - ph2, pw2, Math.max(1, ph2 * 0.07));
+      ctx.fillStyle = hash01(d.idx * 3.9 + tag) > 0.5 ? 'rgba(245,198,29,0.85)' : 'rgba(18,48,92,0.5)';
+      ctx.fillRect(px2 + pw2 * 0.18, top - ph2 * 0.62, pw2 * 0.26, ph2 * 0.34);
+    } else if (roofKind > 0.33) {
+      // Stepped parapet: a second, narrower cap climbing one side.
+      ctx.fillStyle = shade(base, -0.10);
+      const sw2 = bw * 0.55;
+      const sx2 = hash01(d.idx * 5.3 + tag) > 0.5 ? x0 : x0 + bw - sw2;
+      ctx.fillRect(sx2, top - bh * 0.045, sw2, bh * 0.045);
+      ctx.fillStyle = 'rgba(255,255,255,0.30)';
+      ctx.fillRect(sx2, top - bh * 0.045, sw2, Math.max(1, bh * 0.010));
+    } else {
+      // Cornice: a proud band under the cap, a hair wider than the
+      // face, throwing a thin shadow line beneath it.
+      ctx.fillStyle = shade(base, -0.07);
+      ctx.fillRect(x0 - bw * 0.02, top + bh * 0.075, bw * 1.04, bh * 0.032);
+      ctx.fillStyle = 'rgba(10,30,55,0.18)';
+      ctx.fillRect(x0 - bw * 0.02, top + bh * 0.107, bw * 1.04, Math.max(1, bh * 0.010));
+    }
+  }
   // Roof furniture: a water tank on some plots, an AC block on others.
-  if (seedV > 0.62) {
+  if (!far && seedV > 0.62) {
     const tx = x0 + bw * 0.60;
     const tw2 = bw * 0.15;
     ctx.fillStyle = '#7E97B4';
@@ -1625,7 +1656,7 @@ function drawSideBuilding(ctx, d, side, seedV, town = false) {
     ctx.fill();
     ctx.fillStyle = 'rgba(10,46,92,0.35)';
     ctx.fillRect(tx, top - bh * 0.045, tw2, Math.max(1, bh * 0.012));
-  } else if (seedV > 0.3) {
+  } else if (!far && seedV > 0.3) {
     ctx.fillStyle = '#8FA9C4';
     ctx.fillRect(x0 + bw * 0.24, top - bh * 0.075, bw * 0.18, bh * 0.075);
     ctx.strokeStyle = 'rgba(10,46,92,0.4)';
@@ -1636,7 +1667,7 @@ function drawSideBuilding(ctx, d, side, seedV, town = false) {
   const cols = bw > 140 ? 4 : 3;
   const rowsF = bh > 130 ? 5 : 3;
   for (let wy = 0; wy < rowsF; wy += 1) for (let wx = 0; wx < cols; wx += 1) {
-    if (hash01(d.idx * 31 + wy * 7 + wx * 3 + tag) < 0.28) continue;
+    if (hash01(d.idx * 31 + wy * 7 + wx * 3 + tag) < (far ? 0.55 : 0.28)) continue;
     const px = x0 + bw * (0.10 + wx * (0.8 / cols));
     const py = top + bh * (0.15 + wy * (0.74 / rowsF));
     const pw = bw * (0.5 / cols);
@@ -1649,6 +1680,37 @@ function drawSideBuilding(ctx, d, side, seedV, town = false) {
       ctx.fillStyle = 'rgba(226,238,248,0.5)';
       ctx.fillRect(px + pw / 2 - 0.6, py, 1.2, ph);
       ctx.fillRect(px, py + ph / 2 - 0.6, pw, 1.2);
+    }
+  }
+  // BALCONIES (v10, building pass): on the tall near facades, a
+  // slab stepping out under one window in three, with a railing of
+  // thin uprights and a shadow pooled beneath the slab — the small
+  // horizontal accents that break a flat grid into a lived-in wall.
+  if (!far && bh > 150 && bw > 120) {
+    const rowsB = bh > 130 ? 5 : 3;
+    for (let wy = 1; wy < rowsB; wy += 1) {
+      for (let wx = 0; wx < cols; wx += 1) {
+        if (hash01(d.idx * 53 + wy * 11 + wx * 7 + tag) < 0.62) continue;
+        const px = x0 + bw * (0.10 + wx * (0.8 / cols));
+        const pw = bw * (0.5 / cols);
+        const py = top + bh * (0.15 + wy * (0.74 / rowsB)) + bh * (0.44 / rowsB);
+        ctx.fillStyle = 'rgba(10,30,55,0.20)';
+        ctx.fillRect(px - pw * 0.08, py + bh * 0.016, pw * 1.16, Math.max(1, bh * 0.010));
+        ctx.fillStyle = shade(base, -0.22);
+        ctx.fillRect(px - pw * 0.08, py, pw * 1.16, Math.max(1.4, bh * 0.016));
+        ctx.strokeStyle = 'rgba(10,38,72,0.55)';
+        ctx.lineWidth = Math.max(0.8, bw * 0.004);
+        const railH = bh * 0.045;
+        ctx.beginPath();
+        for (let u = 0; u <= 4; u += 1) {
+          const ux = px - pw * 0.08 + (pw * 1.16 * u) / 4;
+          ctx.moveTo(ux, py);
+          ctx.lineTo(ux, py - railH);
+        }
+        ctx.moveTo(px - pw * 0.08, py - railH);
+        ctx.lineTo(px + pw * 1.08, py - railH);
+        ctx.stroke();
+      }
     }
   }
   // Town ground floor (v8 circuit pass): a garage/shutter door
@@ -1675,6 +1737,46 @@ function drawSideBuilding(ctx, d, side, seedV, town = false) {
       ctx.lineWidth = Math.max(1, d.scale * 2.4);
       ctx.strokeRect(x0 + bw * 0.70, dy + dh * 0.12, bw * 0.20, dh * 0.62);
     }
+    // SIGN + AWNING (v10, building pass): a navy fascia board over
+    // the ground floor naming the shop, and a striped awning
+    // slanting out beneath it — gold and cream canvas, the coast
+    // town's street furniture. Big plots only, where type reads.
+    if (bw > 150) {
+      const names = ['CAFÉ', 'HOTEL', 'BAKERY', 'TIDE BAR', 'SAIL LOUNGE', 'PIER 9', 'CHANDLERY', 'OYSTER CO.'];
+      const nm = names[Math.floor(hash01(d.idx * 19.7 + tag) * names.length) % names.length];
+      const sw3 = bw * 0.78;
+      const sh3 = bh * 0.072;
+      const sx3 = x0 + bw * 0.08;
+      const sy3 = dy - sh3 - bh * 0.055;
+      ctx.fillStyle = '#0A2E5C';
+      ctx.fillRect(sx3, sy3, sw3, sh3);
+      ctx.fillStyle = 'rgba(245,198,29,0.9)';
+      ctx.fillRect(sx3, sy3 + sh3 - Math.max(1, sh3 * 0.10), sw3, Math.max(1, sh3 * 0.10));
+      ctx.fillStyle = '#FFF3D6';
+      ctx.font = `700 ${Math.round(sh3 * 0.62)}px 'Barlow Condensed', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(nm, sx3 + sw3 / 2, sy3 + sh3 * 0.72);
+      // The awning: five stripes slanting down and out from the wall.
+      const aw = bw * 0.86;
+      const ax = x0 + bw * 0.05;
+      const ay = dy - bh * 0.012;
+      const drop = bh * 0.045;
+      const out = bw * 0.05;
+      for (let sIdx = 0; sIdx < 5; sIdx += 1) {
+        ctx.fillStyle = sIdx % 2 === 0 ? '#F5C61D' : '#FFF3D6';
+        const ax0 = ax + (aw * sIdx) / 5;
+        const ax1 = ax + (aw * (sIdx + 1)) / 5;
+        ctx.beginPath();
+        ctx.moveTo(ax0, ay - drop);
+        ctx.lineTo(ax1, ay - drop);
+        ctx.lineTo(ax1 + out, ay);
+        ctx.lineTo(ax0 + out, ay);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(10,30,55,0.25)';
+      ctx.fillRect(ax + out, ay, aw, Math.max(1, bh * 0.008));
+    }
     // The building's shadow thrown toward the road across the
     // pavement — soft shapes ON the ground plane (v8 circuit pass).
     ctx.fillStyle = 'rgba(20,30,44,0.15)';
@@ -1683,18 +1785,22 @@ function drawSideBuilding(ctx, d, side, seedV, town = false) {
     ctx.fill();
   }
   // Greenery at the base: a canopy tree on some plots, bushes on all.
-  if (hash01(d.idx * 7.7 + tag / 22) > 0.45) {
+  // (The far row skips it — saturated green would pop straight
+  // through the haze the row exists to create.)
+  if (!far && hash01(d.idx * 7.7 + tag / 22) > 0.45) {
     drawCanopyTree(ctx, side < 0 ? x0 - bw * 0.10 : x0 + bw * 1.02, y1, bh * 0.42, d.idx * 3 + tag / 45);
   }
-  ctx.fillStyle = '#2E8B4F';
-  ctx.globalAlpha = 0.85;
-  for (let b = 0; b < 3; b += 1) {
-    const br = bw * (0.07 + hash01(d.idx * 13 + b * 7 + tag) * 0.04);
-    ctx.beginPath();
-    ctx.ellipse(x0 + bw * (0.16 + b * 0.3), y1 - br * 0.4, br, br * 0.62, 0, 0, Math.PI * 2);
-    ctx.fill();
+  if (!far) {
+    ctx.fillStyle = '#2E8B4F';
+    ctx.globalAlpha = 0.85;
+    for (let b = 0; b < 3; b += 1) {
+      const br = bw * (0.07 + hash01(d.idx * 13 + b * 7 + tag) * 0.04);
+      ctx.beginPath();
+      ctx.ellipse(x0 + bw * (0.16 + b * 0.3), y1 - br * 0.4, br, br * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
 }
 
 /** The whole race view: sky, sea, buildings, the causeway, the field. */
@@ -1710,19 +1816,59 @@ export function drawRace(ctx, race) {
   }
   const baseIdx = Math.floor(player.z / SEG_LEN);
   const baseOff = (player.z % SEG_LEN) / SEG_LEN;
-  // Sky.
+  // Sky (v10, weather pass): a richer gradient — deep azure at the
+  // zenith, a warm breath low over the sea — so the light in the
+  // frame has somewhere to come from.
   const sky = ctx.createLinearGradient(0, 0, 0, HORIZON + 60);
   if (race.squall) {
-    sky.addColorStop(0, '#54749C');
-    sky.addColorStop(0.55, '#87A3C0');
+    sky.addColorStop(0, '#47648C');
+    sky.addColorStop(0.45, '#7490B2');
+    sky.addColorStop(0.8, '#A9BCCB');
     sky.addColorStop(1, '#C3D2DE');
   } else {
-    sky.addColorStop(0, '#2E8FE8');
-    sky.addColorStop(0.6, '#6FC3F2');
+    sky.addColorStop(0, '#1F7FE0');
+    sky.addColorStop(0.38, '#2E8FE8');
+    sky.addColorStop(0.68, '#6FC3F2');
+    sky.addColorStop(0.9, '#BDE7F8');
     sky.addColorStop(1, '#D9F2FB');
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, HORIZON + 40);
+  // The SUN (v10): a soft glare source high over the right-hand
+  // sea — a broad warm halo, a brighter heart, and a faint second
+  // ring, all radial falloff so it reads as light in the air, not
+  // a disc pasted on the sky. In a squall it collapses to a pale
+  // smudge behind the murk. It sits in the sky only; nothing of it
+  // crosses the road.
+  {
+    const sx = W * 0.795;
+    const sy = 66;
+    const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, W * 0.30);
+    if (race.squall) {
+      halo.addColorStop(0, 'rgba(226,232,236,0.34)');
+      halo.addColorStop(0.4, 'rgba(210,220,228,0.14)');
+      halo.addColorStop(1, 'rgba(210,220,228,0)');
+    } else {
+      halo.addColorStop(0, 'rgba(255,236,190,0.55)');
+      halo.addColorStop(0.35, 'rgba(255,224,160,0.22)');
+      halo.addColorStop(1, 'rgba(255,224,160,0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.fillRect(sx - W * 0.30, 0, W * 0.60, HORIZON + 40);
+    if (!race.squall) {
+      const core = ctx.createRadialGradient(sx, sy, 0, sx, sy, 64);
+      core.addColorStop(0, 'rgba(255,252,238,0.95)');
+      core.addColorStop(0.55, 'rgba(255,240,200,0.55)');
+      core.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = core;
+      ctx.fillRect(sx - 64, sy - 64, 128, 128);
+      ctx.strokeStyle = 'rgba(255,244,214,0.16)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 96, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
   // Clouds: soft clusters drifting slowly with the sea wind.
   // (v9 sweep: these were painted UNDER the sky fill for eight
   // versions — the gradient rect came after them and erased every
@@ -1815,6 +1961,25 @@ export function drawRace(ctx, race) {
       }
     }
   }
+  // Horizon HAZE (v10, weather pass): a band of lit air lying over
+  // the waterline, swallowing the feet of the far bank and the
+  // skyline alike, so the city's far layer sits IN the distance
+  // instead of standing on a hard line. It fades out well above
+  // the bank's roofs and never reaches the road.
+  {
+    const hz = ctx.createLinearGradient(0, HORIZON - 96, 0, HORIZON + 16);
+    if (race.squall) {
+      hz.addColorStop(0, 'rgba(195,211,222,0)');
+      hz.addColorStop(0.75, 'rgba(195,211,222,0.30)');
+      hz.addColorStop(1, 'rgba(195,211,222,0.42)');
+    } else {
+      hz.addColorStop(0, 'rgba(217,242,251,0)');
+      hz.addColorStop(0.72, 'rgba(217,242,251,0.26)');
+      hz.addColorStop(1, 'rgba(226,246,252,0.40)');
+    }
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, HORIZON - 96, W, 112);
+  }
   // Road segments: bend offsets accumulate NEAR to FAR (from the player
   // outward), then the road is painted far to near.
   const DRAW = 56;
@@ -1838,7 +2003,7 @@ export function drawRace(ctx, race) {
   }
   // The painted road as a lookup (v7 containment): the strips above
   // are the single source of truth for where the road IS on screen.
-  // Every car — hero, rivals, traffic — is positioned against this
+  // Every car — hero and rivals — is positioned against this
   // line and clamped inside the guardrails painted at ±1.14 road
   // half-widths, so no car can ever render outside the rails, on
   // straights or bends, at any depth. (The old entity placement
@@ -1898,15 +2063,18 @@ export function drawRace(ctx, race) {
     ctx.lineTo(next.cxr - next.halfW * 1.5, y2);
     ctx.closePath();
     ctx.fill();
-    // Asphalt (v9): the reference's road is CLEAN — a near-uniform
-    // blue-grey with soft tonal patches, not a striped, speckled
-    // surface. The per-segment alternation is now a whisper, the
-    // random speckle scatter and the crack squiggles are GONE
-    // (Cio: "what are those lines even" — they read as confetti),
-    // and what remains is: subtle edge lines, the soft polish
-    // where tyres run in each lane, and the occasional long soft
-    // shading patch lying across the lanes.
-    ctx.fillStyle = alt ? '#6687AE' : '#6486AC';
+    // Asphalt (v10, Cio's silk order — pushing v9's clean road
+    // further): the base tone now DRIFTS smoothly from strip to
+    // strip (roadTone: slow waves between two close blues), so no
+    // banding step survives anywhere on the surface; the tyre
+    // polish is one feathered gradient across the whole width —
+    // dark only where tyres actually run in the three lanes, air
+    // between — instead of three hard-edged bands; the shading
+    // patches are radial-gradient blobs whose edges dissolve; and
+    // the edge lines are tapered quads that follow the road's
+    // perspective instead of stacked rectangles. Still NO speckle,
+    // NO scatter — the variation is all large-scale and soft.
+    ctx.fillStyle = roadTone(d.idx);
     ctx.beginPath();
     ctx.moveTo(d.cxr - d.halfW, y1);
     ctx.lineTo(d.cxr + d.halfW, y1);
@@ -1914,23 +2082,63 @@ export function drawRace(ctx, race) {
     ctx.lineTo(next.cxr - next.halfW, y2);
     ctx.closePath();
     ctx.fill();
-    // Solid edge lines, kept subtle.
-    ctx.fillStyle = 'rgba(243,239,226,0.8)';
-    const ew = Math.max(1, d.halfW * 0.035);
-    ctx.fillRect(d.cxr - d.halfW * 0.96, y1, ew, Math.max(1, y2 - y1));
-    ctx.fillRect(d.cxr + d.halfW * 0.96 - ew, y1, ew, Math.max(1, y2 - y1));
-    // Tyre polish: a soft dark band centred in each of the three
-    // lanes the divider dashes (below) define.
-    ctx.fillStyle = 'rgba(20,30,45,0.045)';
-    for (const lc of [-0.67, 0, 0.67]) {
-      ctx.fillRect(d.cxr + (lc - 0.17) * d.halfW, y1, d.halfW * 0.34, Math.max(1, y2 - y1));
-    }
-    // A long soft shading patch across the lanes, now and then.
-    if (d.scale > 0.05 && d.idx % 17 === 5) {
-      ctx.fillStyle = 'rgba(16,28,44,0.10)';
+    // Tyre polish as a single feathered gradient (v10): peaks at
+    // the three lane centres (−0.67 / 0 / +0.67 of the half-width),
+    // fully transparent between them and at the edges.
+    {
+      const pg = ctx.createLinearGradient(d.cxr - d.halfW, 0, d.cxr + d.halfW, 0);
+      const dark = 'rgba(20,30,45,0.055)';
+      const clear = 'rgba(20,30,45,0)';
+      pg.addColorStop(0, clear);
+      pg.addColorStop(0.08, clear);
+      pg.addColorStop(0.165, dark);
+      pg.addColorStop(0.25, clear);
+      pg.addColorStop(0.415, clear);
+      pg.addColorStop(0.5, dark);
+      pg.addColorStop(0.585, clear);
+      pg.addColorStop(0.75, clear);
+      pg.addColorStop(0.835, dark);
+      pg.addColorStop(0.92, clear);
+      pg.addColorStop(1, clear);
+      ctx.fillStyle = pg;
       ctx.beginPath();
-      ctx.ellipse(d.cxr + d.halfW * 0.18, (y1 + y2) / 2, d.halfW * 0.85, Math.max(2, (y2 - y1) * 0.95), 0, 0, Math.PI * 2);
+      ctx.moveTo(d.cxr - d.halfW, y1);
+      ctx.lineTo(d.cxr + d.halfW, y1);
+      ctx.lineTo(next.cxr + next.halfW, y2);
+      ctx.lineTo(next.cxr - next.halfW, y2);
+      ctx.closePath();
       ctx.fill();
+    }
+    // Solid edge lines as tapered quads (v10), kept subtle.
+    ctx.fillStyle = 'rgba(243,239,226,0.8)';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(d.cxr + s * d.halfW * 0.925, y1);
+      ctx.lineTo(d.cxr + s * d.halfW * 0.96, y1);
+      ctx.lineTo(next.cxr + s * next.halfW * 0.96, y2);
+      ctx.lineTo(next.cxr + s * next.halfW * 0.925, y2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // A long soft shading patch across the lanes, now and then —
+    // a radial blob (v10), feathered to nothing at its rim.
+    if (d.scale > 0.05 && d.idx % 17 === 5) {
+      const pcx = d.cxr + d.halfW * 0.18;
+      const pcy = (y1 + y2) / 2;
+      const pr2 = d.halfW * 0.95;
+      const pgr = ctx.createRadialGradient(pcx, pcy, 0, pcx, pcy, pr2);
+      pgr.addColorStop(0, 'rgba(16,28,44,0.11)');
+      pgr.addColorStop(0.6, 'rgba(16,28,44,0.05)');
+      pgr.addColorStop(1, 'rgba(16,28,44,0)');
+      ctx.fillStyle = pgr;
+      ctx.save();
+      ctx.translate(pcx, pcy);
+      ctx.scale(1, Math.max(0.08, ((y2 - y1) * 1.1) / pr2));
+      ctx.translate(-pcx, -pcy);
+      ctx.beginPath();
+      ctx.arc(pcx, pcy, pr2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
     // The paved KERB strip (v8 circuit pass): on the sea side the
     // composition is rail → pale pavement → open water; in town
@@ -1964,23 +2172,26 @@ export function drawRace(ctx, race) {
       ctx.closePath();
       ctx.fill();
     }
-    // Tyre marks laid by hard braking (the player's and the field's).
-    const segMarks = marksBySeg.get(d.idx);
-    if (segMarks) {
-      ctx.fillStyle = 'rgba(22,20,18,0.34)';
-      const mw = Math.max(1.5, d.halfW * 0.085);
-      for (const mx of segMarks) {
-        ctx.fillRect(d.cxr + mx * d.halfW * 0.92 - mw / 2, y1 - 0.5, mw, Math.max(1, y2 - y1) + 1);
-      }
-    }
+    // Tyre marks are NOT drawn here — they are ribbons, painted
+    // in one pass after the strip loop (below), because a mark
+    // laid across many segments must be ONE continuous shape: per-
+    // strip quads break into separate rectangles wherever the
+    // trail's centre swings faster than the mark's own width.
     // Red-white kerbs bite the edges wherever the road really
     // bends — near enough to read as kerbs (v9 sweep: at distance
-    // they shrank into the same confetti Cio rejected).
+    // they shrank into the same confetti Cio rejected). v10: quads,
+    // so the kerb flows around the bend instead of staircasing.
     if (Math.abs(d.seg.curve) >= 3 && d.scale > 0.05) {
       ctx.fillStyle = d.idx % 2 === 0 ? '#D8402E' : '#F3EFE2';
-      const kw = Math.max(1.5, d.halfW * 0.07);
-      ctx.fillRect(d.cxr - d.halfW, y1, kw, Math.max(1, y2 - y1));
-      ctx.fillRect(d.cxr + d.halfW - kw, y1, kw, Math.max(1, y2 - y1));
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(d.cxr + s * d.halfW * 0.93, y1);
+        ctx.lineTo(d.cxr + s * d.halfW, y1);
+        ctx.lineTo(next.cxr + s * next.halfW, y2);
+        ctx.lineTo(next.cxr + s * next.halfW * 0.93, y2);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     // Lane dashes (v9, Cio's order): the reference's asphalt
     // carries exactly TWO divider lines of LONG white dashes —
@@ -1992,10 +2203,50 @@ export function drawRace(ctx, race) {
     // a centre dash on even segments plus offset stubs on odd
     // ones — scattered short marks all over the surface.)
     if (d.idx % 4 < 2) {
-      ctx.fillStyle = '#F3EFE2';
-      const dw = Math.max(1.5, d.halfW * 0.028);
+      ctx.fillStyle = 'rgba(243,239,226,0.94)';
       for (const s of [-1, 1]) {
-        ctx.fillRect(d.cxr + s * d.halfW * 0.34 - dw / 2, y1, dw, Math.max(1.5, y2 - y1 + 0.5));
+        const c1 = d.cxr + s * d.halfW * 0.34;
+        const c2 = next.cxr + s * next.halfW * 0.34;
+        const w1 = Math.max(0.8, d.halfW * 0.014);
+        const w2 = Math.max(0.8, next.halfW * 0.014);
+        ctx.beginPath();
+        ctx.moveTo(c1 - w1, y1);
+        ctx.lineTo(c1 + w1, y1);
+        ctx.lineTo(c2 + w2, y2 + 0.5);
+        ctx.lineTo(c2 - w2, y2 + 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // The START/FINISH LINE (v10, looping-circuit pass): a
+    // checkered band across the full asphalt at segment 0 — the
+    // lap line itself, two rows of eight squares laid as quads so
+    // the chequers taper with the road. The gantry at segment 2
+    // stands over it; every lap crosses this band.
+    if (d.idx === 0) {
+      const rowsF = 2;
+      const colsF = 8;
+      for (let r = 0; r < rowsF; r += 1) {
+        const f0 = r / rowsF;
+        const f1 = (r + 1) / rowsF;
+        const ya = y1 + (y2 - y1) * f0;
+        const yb = y1 + (y2 - y1) * f1;
+        const ca = d.cxr + (next.cxr - d.cxr) * f0;
+        const cb = d.cxr + (next.cxr - d.cxr) * f1;
+        const ha = d.halfW + (next.halfW - d.halfW) * f0;
+        const hb = d.halfW + (next.halfW - d.halfW) * f1;
+        for (let c = 0; c < colsF; c += 1) {
+          ctx.fillStyle = (c + r) % 2 === 0 ? '#101318' : '#F3EFE2';
+          const t0 = -1 + (c / colsF) * 2;
+          const t1 = -1 + ((c + 1) / colsF) * 2;
+          ctx.beginPath();
+          ctx.moveTo(ca + t0 * ha, ya);
+          ctx.lineTo(ca + t1 * ha, ya);
+          ctx.lineTo(cb + t1 * hb, yb);
+          ctx.lineTo(cb + t0 * hb, yb);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
     }
     // Guardrails (v6): a continuous metal rail flowing with the
@@ -2243,6 +2494,11 @@ export function drawRace(ctx, race) {
       if (townStretch && d.idx % 5 === 0) drawSideBuilding(ctx, d, -1, hash01(d.idx * 3.3), true);
       else if (d.idx % 9 === 0) drawSideBuilding(ctx, d, -1, hash01(d.idx * 3.3), false);
       if (d.idx % 13 === 0) drawSideBuilding(ctx, d, 1, hash01(d.idx * 4.1), false);
+      // The FAR ROW (v10): paler, raised, plainer buildings behind
+      // both banks — the third depth of city between the street
+      // wall and the glass skyline.
+      if (d.idx % 8 === 4) drawSideBuilding(ctx, d, -1, hash01(d.idx * 6.7), false, true);
+      if (d.idx % 17 === 9) drawSideBuilding(ctx, d, 1, hash01(d.idx * 8.3), false, true);
     }
     // Palm trees: clustered along both banks at varied sizes,
     // never mid-road — layered fronds, and (v8) a thrown frond
@@ -2263,6 +2519,84 @@ export function drawRace(ctx, race) {
       if (hash01(d.idx * 5.9) > 0.55) drawPalm(ctx, px - d.halfW * 0.3, y1, ph * 0.66, d.idx * 3.7);
     }
   }
+  // Skid-mark RIBBONS (v10): every mark the physics laid, drawn
+  // as continuous tapered ribbons over the finished road. Marks
+  // are chained into runs by continuity — consecutive segments
+  // whose mark centres sit close belong to the same tyre line —
+  // and each run is filled as ONE polygon through the strips' own
+  // geometry, so a braking trail reads as an unbroken black
+  // streak curving with the road. (Two earlier attempts failed
+  // the frame test: per-strip rectangles stepped at every seam,
+  // and per-strip quads tore into separate patches wherever the
+  // trail's centre swung faster than the mark's own width.)
+  if (marksBySeg.size) {
+    const DRAWN = drawn.length;
+    const entryFor = (m) => drawn[DRAWN - 1 - m] ?? null; // the strip at offset m ahead
+    const byOffset = new Map();
+    for (const [seg, xs] of marksBySeg) {
+      const m = ((seg - baseIdx) % n + n) % n;
+      if (m >= DRAWN) continue;
+      // Collapse the segment's raw marks to LINE REPRESENTATIVES:
+      // the physics calls addMarks every step while a car brakes,
+      // so one segment can hold a hundred near-identical entries
+      // for a single tyre line. Cluster values within 0.09 and
+      // keep each cluster's mean — a braking car's pair (±0.16
+      // around its centre) stays two lines; the duplicates vanish.
+      // (Without this, the chaining below fans the duplicates into
+      // dozens of crossing ribbons — solid black wedges.)
+      const sorted = [...xs].sort((a, b) => a - b);
+      const reps = [];
+      for (const x of sorted) {
+        const cur = reps[reps.length - 1];
+        if (cur && x - cur.max <= 0.09) { cur.sum += x; cur.count += 1; cur.max = x; }
+        else reps.push({ sum: x, count: 1, max: x });
+      }
+      byOffset.set(m, reps.map((r) => r.sum / r.count));
+    }
+    const openRuns = [];
+    const offsetsDesc = [...byOffset.keys()].sort((a, b) => b - a);
+    for (const m of offsetsDesc) {
+      for (const x of byOffset.get(m)) {
+        let best = null;
+        let bestD = 0.35;
+        for (const r of openRuns) {
+          if (r.lastM !== m + 1) continue;
+          const dd = Math.abs(r.lastX - x);
+          if (dd < bestD) { bestD = dd; best = r; }
+        }
+        if (best) { best.secs.push({ m, x }); best.lastM = m; best.lastX = x; }
+        else openRuns.push({ lastM: m, lastX: x, secs: [{ m, x }] });
+      }
+    }
+    ctx.fillStyle = 'rgba(22,20,18,0.40)';
+    for (const run of openRuns) {
+      const left = [];
+      const right = [];
+      for (const s of run.secs) {
+        const e = entryFor(s.m);
+        if (!e) continue;
+        const cx = e.cxr + s.x * e.halfW * 0.92;
+        const wHalf = Math.max(0.8, e.halfW * 0.0425);
+        left.push([cx - wHalf, e.projY - 0.5]);
+        right.push([cx + wHalf, e.projY - 0.5]);
+      }
+      const lastSec = run.secs[run.secs.length - 1];
+      const eN = entryFor(lastSec.m - 1) ?? entryFor(lastSec.m);
+      if (eN && left.length) {
+        const cx = eN.cxr + lastSec.x * eN.halfW * 0.92;
+        const wHalf = Math.max(0.8, eN.halfW * 0.0425);
+        left.push([cx - wHalf, eN.projY + 0.5]);
+        right.push([cx + wHalf, eN.projY + 0.5]);
+      }
+      if (left.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < left.length; i += 1) ctx.lineTo(left[i][0], left[i][1]);
+      for (let i = right.length - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
   // The staged foreground palm's frond shadow (v8 circuit pass):
   // long soft frond-shaped patches fanning across the road's right
   // shoulder — drawn on the road, under the cars, before the palm
@@ -2281,7 +2615,8 @@ export function drawRace(ctx, race) {
     if (r.isPlayer) continue;
     entities.push({ kind: 'racer', obj: r, dz: relDist(race, r.z) });
   }
-  for (const t of race.traffic) entities.push({ kind: 'traffic', obj: t, dz: relDist(race, t.z) });
+  // No traffic entities (v11): only the field renders — the hero
+  // and the named rivals, every one a sports car from the eighteen.
   for (const p of race.puffs ?? []) if (!p.hero) entities.push({ kind: 'puff', obj: p, dz: relDist(race, p.z) });
   entities.sort((a, b) => b.dz - a.dz);
   for (const e of entities) {
@@ -2307,14 +2642,13 @@ export function drawRace(ctx, race) {
     // for the drift yaw's wider swept corner — stays inside the
     // guardrail lines at its depth. Wheels never cross the rail.
     {
-      const carW = e.kind === 'traffic' ? w * 0.78 : w;
       // The three-quarter body is asymmetric: under yaw its far
       // corner sweeps wider than the near one, so the allowance
       // grows a touch past v7's symmetric margin.
-      const yawGrow = e.kind === 'racer' && e.obj.yaw ? 1.09 : 1;
-      cxr = clampToRails(cxr, road, (carW / 2) * yawGrow);
+      const yawGrow = e.obj.yaw ? 1.09 : 1;
+      cxr = clampToRails(cxr, road, (w / 2) * yawGrow);
     }
-    if (e.kind === 'racer') {
+    {
       drawSheen(ctx, cxr, projY + 6, w, race.squall ? 1.5 : 0.75, false);
       ctx.save();
       if (e.obj.yaw) {
@@ -2341,8 +2675,6 @@ export function drawRace(ctx, race) {
         ctx.fillStyle = '#FFF3D6';
         ctx.fillText(label, lx, topY - w * 0.07);
       }
-    } else {
-      drawTrafficRear(ctx, cxr, projY + 6, w * 0.78, e.obj.kind, e.obj.z);
     }
   }
   // The staged foreground palm (v8 circuit pass): ONE large palm
@@ -2408,6 +2740,7 @@ export function drawRace(ctx, race) {
   }
   ctx.restore();
   drawWind(ctx, race);
+  drawHeroWind(ctx, race);
   // Rain.
   if (race.squall) {
     ctx.strokeStyle = 'rgba(230,238,240,0.5)';
@@ -2492,6 +2825,50 @@ function drawWind(ctx, race) {
       ctx.ellipse(bx, by, 16 + hash01(i) * 22, 5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+}
+
+/** Wind-rush (v11, Cio's order — the hero must read as cutting
+ * through the wind): thin streaks stream past the hero's flanks
+ * and over his roof at speed. Each streak is born close to the
+ * car and races outward and down-screen — the airflow's own
+ * direction in this chase view — fading in and out over its pass.
+ * Count, length and alpha scale with speed; below ~55% of top
+ * speed the air is still and nothing draws. Palette-locked: warm
+ * cream air, every third streak a breath of the sea's pale cyan. */
+function drawHeroWind(ctx, race) {
+  const { height: H } = VIEW;
+  const player = race.player;
+  const sp = player.speed / (player.def.topKmh * 1.62);
+  if (sp < 0.55) return;
+  const k = Math.min(1, (sp - 0.55) / 0.45); // 0..1 across the fast band
+  const cx = race.heroCx ?? VIEW.width / 2;
+  const baseY = H - 142;
+  const w = HERO_W;
+  const h = w * HERO_H_RATIO;
+  const t = race.time;
+  const count = Math.floor(8 + k * 16);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < count; i += 1) {
+    const seedN = i * 41.3 + 7.7;
+    const side = i % 2 === 0 ? -1 : 1;
+    const phase = (hash01(seedN) + t * (1.1 + k * 1.5) * (0.75 + hash01(seedN + 1) * 0.5)) % 1;
+    const overRoof = hash01(seedN + 2) < 0.3;
+    const x0 = overRoof
+      ? cx + (hash01(seedN + 3) - 0.5) * w * 0.7
+      : cx + side * w * (0.54 + phase * 0.55);
+    const y0 = overRoof
+      ? baseY - h - 14 + phase * 36
+      : baseY - h * (0.12 + hash01(seedN + 3) * 0.72) + phase * 30;
+    const len = (34 + k * 130) * (0.55 + hash01(seedN + 5) * 0.8) * (0.4 + phase * 0.6);
+    const a = Math.sin(phase * Math.PI) * (0.13 + k * 0.27);
+    if (a <= 0.01) continue;
+    ctx.strokeStyle = i % 3 === 2 ? `rgba(217,242,251,${a})` : `rgba(255,250,238,${a})`;
+    ctx.lineWidth = 1.4 + k * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + side * len * (overRoof ? 0.35 : 1), y0 + len * (overRoof ? 0.35 : 0.30));
+    ctx.stroke();
   }
 }
 

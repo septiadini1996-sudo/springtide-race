@@ -26,18 +26,11 @@ function botInput(race) {
     if (isFlooded(race, (idx + i) % n, p.lap)) { target = Math.min(target, toUnits(floodCapKmh(race, p.lap) + 4)); break; }
   }
   const brake = p.speed > target * 1.03;
-  // Aim for the inside of the coming corner; dodge traffic.
+  // Aim for the inside of the coming corner. (No traffic to dodge
+  // since v11 — the road belongs to the field; the separation
+  // system in the physics keeps the bot out of the rivals' bodies.)
   const curveHere = segs[idx].curve;
-  let desired = Math.max(-0.6, Math.min(0.6, -Math.sign(curveHere) * 0.35));
-  const L = race.road.totalLength;
-  let nearestDz = Infinity;
-  for (const t of race.traffic) {
-    const dz = ((t.z - p.z) % L + L) % L;
-    if (dz > 0 && dz < 520 && dz < nearestDz && Math.abs(t.x - p.x) < 0.55) {
-      nearestDz = dz;
-      desired = t.x > 0 ? -0.75 : 0.75;
-    }
-  }
+  const desired = Math.max(-0.6, Math.min(0.6, -Math.sign(curveHere) * 0.35));
   return {
     throttle: !brake && p.speed < target * 1.01,
     brake,
@@ -50,8 +43,7 @@ function settle(race, steps, input) {
   for (let i = 0; i < steps; i += 1) stepRace(race, input ?? botInput(race));
 }
 
-/** Park the field around the player: `ahead` racers in front, rest behind.
- * Traffic is pushed well clear so the frame reads as a race, not a jam. */
+/** Park the field around the player: `ahead` racers in front, rest behind. */
 function arrange(race, ahead) {
   const L = race.road.totalLength;
   race.racers.forEach((r, i) => {
@@ -64,7 +56,6 @@ function arrange(race, ahead) {
     r.lap = race.player.lap;
     r.speed = toUnits(r.def.topKmh) * 0.8;
   });
-  race.traffic.forEach((t, i) => { t.z = (race.player.z + 5000 + i * 450) % L; });
 }
 
 export function stageShot(name, opts = {}) {
@@ -106,11 +97,6 @@ function buildShot(name) {
     arrange(race, 2); // P3 of 8
     race.position = 3;
     race.fieldGap = 1.6;
-    // Traffic parked behind the hero, off-camera: on a 10,000-unit loop
-    // there is no "far ahead" — the far side wraps back to the start —
-    // and at mid-distance a pale van against a pale building reads as
-    // floating dark parts, not a vehicle.
-    race.traffic.forEach((t, i) => { t.z = (race.player.z - 800 - i * 300 + L * 2) % L; });
     const rival = race.racers[1];
     rival.z = (race.player.z + 1250) % L;
     // x trimmed 0.42 → 0.30 (v7): with cars now tracking the painted
@@ -121,6 +107,24 @@ function buildShot(name) {
     rival.x = 0.30;
     rival.yaw = 0.55;
     race.nearest = { racer: rival, gapSec: 0.7 };
+    // The pack (v11): a second rival drawn up on the hero's
+    // left-front quarter — near enough to read as wheel-to-wheel
+    // racing, far enough ahead (2,900 units, twelve times the
+    // separation system's footprint) that the two cars share no
+    // road at all; her base sits above his roof line and only her
+    // near corner tucks behind his flank, the way the opener's
+    // Saskia tucks on the right. (First staging put her at 2,350:
+    // on this bend the road's own offset parked her square behind
+    // the hero, a blue sliver with an orphaned plate.) The frame
+    // must prove the new physics' promise: a tight pack, no
+    // overlap, and the hero's wind streaks live at 168 km/h.
+    const packMate = race.racers[2];
+    if (packMate) {
+      packMate.z = (race.player.z + 2900) % L;
+      packMate.x = -0.55;
+      packMate.yaw = -0.3;
+      packMate.speed = toUnits(packMate.def.topKmh) * 0.86;
+    }
     // The settle drive leaves sparse brake marks near the start line
     // that read as debris at this distance; the duel carries the frame
     // without them.
@@ -151,10 +155,9 @@ function buildShot(name) {
     // a hard right corner (curve ≥ +4, sustained) and pushed right
     // of the racing line, with the field strung through the bend
     // ahead at several depths and at the lateral extremes the
-    // physics allows — rivals at ±0.85 (their clamp), traffic out
-    // at ±0.90 (near its ±0.95 dodge edge). If every car in this
-    // frame renders inside the guardrails, the containment holds
-    // where it is hardest to hold.
+    // physics allows — rivals at ±0.85 (their clamp). If every car
+    // in this frame renders inside the guardrails, the containment
+    // holds where it is hardest to hold.
     const race = createRace(TRACKS[0], 7, { raceIndex: 1 });
     race.phase = 'race';
     settle(race, 300, { throttle: true, brake: false, steer: 0, burn: false });
@@ -209,11 +212,6 @@ function buildShot(name) {
       r.lap = race.player.lap;
       r.speed = toUnits(r.def.topKmh) * 0.8;
     });
-    race.traffic.forEach((t, i) => {
-      if (i === 0) { t.z = (race.player.z + 1500) % L; t.x = 0.9; }
-      else if (i === 1) { t.z = (race.player.z + 4300) % L; t.x = -0.9; }
-      else t.z = (race.player.z - 900 - i * 350 + L * 2) % L;
-    });
     race.nearest = { racer: race.racers[1], gapSec: 0.9 };
     race.marks = [];
     race.puffs = [];
@@ -267,6 +265,137 @@ function buildShot(name) {
       parts: PARTS.slice(0, 4),
     };
     return { screen: 'results', race, champ };
+  }
+  if (name === 'brake') {
+    // The EFFECTS frame (v10, Cio's hard requirement): the hero at
+    // the peak of a hard brake into a real corner — lamps flared,
+    // the car yawed into the turn, white tyre smoke boiling off
+    // BOTH rear wheels, and two black skid streaks laid on the
+    // segments under and behind him (the strips the camera sees
+    // below the car are the ones he has just crossed). Same marks
+    // and puffs the live physics lays; staged at the moment they
+    // read loudest, the way the reference stages his.
+    const race = createRace(TRACKS[0], 7, { raceIndex: 1 });
+    race.phase = 'race';
+    settle(race, 300, { throttle: true, brake: false, steer: 0, burn: false });
+    const segs = race.road.segments;
+    const n = segs.length;
+    // A hard corner (curve ≥ 4, sustained), dry on lap 2 — the same
+    // search the bend proof uses, so the road in frame truly bends.
+    let ci = -1;
+    for (let i = 0; i < n; i += 1) {
+      if (segs[i].curve < 4) continue;
+      let bend = 0;
+      let wet = false;
+      for (let k = 0; k < 34; k += 1) {
+        bend += segs[(i + k) % n].curve;
+        if (isFlooded(race, (i + k) % n, 2)) { wet = true; break; }
+      }
+      if (!wet && bend >= 60) { ci = i; break; }
+    }
+    if (ci < 0) {
+      for (let i = 0; i < n; i += 1) { if (Math.abs(segs[i].curve) >= 4) { ci = i; break; } }
+    }
+    const L = race.road.totalLength;
+    race.player.lap = 2;
+    // Three segments before the corner bites: deep in the braking
+    // zone, already turning in.
+    race.player.z = ((ci - 3 + n) % n) * SEG_LEN + SEG_LEN * 0.5;
+    race.player.x = 0.18;
+    race.player.speed = toUnits(152);
+    race.heat = 72;
+    race.gateTime = 104;
+    race.brakeHeld = true; // lamps flared, heat banking
+    race.playerYaw = 0.52; // the drift pose: rear stepped out, smoke on
+    race.position = 3;
+    race.fieldGap = 1.9;
+    race.message = 'BRAKED SMART +24 HEAT';
+    race.messageTime = 999;
+    arrange(race, 2); // P3 of 8
+    const rival = race.racers[1];
+    rival.z = (race.player.z + 2300) % L;
+    rival.x = 0.30;
+    rival.yaw = 0.55;
+    race.nearest = { racer: rival, gapSec: 0.8 };
+    // The skid streaks: two lines at the wheel offsets (±0.16, the
+    // physics' own addMarks spacing). PLACEMENT MATTERS: in this
+    // chase view the strips below the hero's base line are eaten
+    // by the bottom HUD, so a trail laid on the player's own
+    // segment is invisible — the readable "behind the car" is the
+    // road at his flanks, from six segments out to seventeen,
+    // where a yawed car's trail genuinely lives: it pours out from
+    // under the rear corners and CURVES away as the rear steps
+    // out. The swing must be BOLD (second staging lesson): a
+    // gentle drift of the centre keeps both lines hidden behind
+    // the 318px hero for their whole length, so the centre arcs a
+    // full slide — from the wheels at k=6 out to −0.67 by k=17 —
+    // emerging at his left flank on the open road. The car ahead
+    // on open road (the blue car, not the shoulder rival) gets her
+    // own braking trail beneath her.
+    race.marks = [];
+    const pSeg = Math.floor(race.player.z / SEG_LEN) % n;
+    for (let k = 6; k <= 17; k += 1) {
+      const xc = race.player.x - 0.85 * Math.pow((k - 6) / 11, 2);
+      race.marks.push({ seg: (pSeg + k) % n, x: xc - 0.16 }, { seg: (pSeg + k) % n, x: xc + 0.16 });
+    }
+    const aheadCar = race.racers[2];
+    if (aheadCar) {
+      const aSeg = Math.floor(aheadCar.z / SEG_LEN) % n;
+      for (let k = -5; k <= 0; k += 1) {
+        race.marks.push({ seg: (aSeg + k + n) % n, x: aheadCar.x - 0.16 }, { seg: (aSeg + k + n) % n, x: aheadCar.x + 0.16 });
+      }
+    }
+    // Tyre smoke at BOTH rear wheels: a young dense puff just born
+    // at each contact patch and an older billow climbing off each
+    // shoulder — growth and peak in the same frame, white (no burn).
+    race.puffs = [
+      { z: race.player.z - 24, x: race.player.x - 0.30, age: 0.10, life: 0.9, hero: true, burn: false, seed: 131 },
+      { z: race.player.z - 60, x: race.player.x - 0.34, age: 0.34, life: 0.9, hero: true, burn: false, seed: 137 },
+      { z: race.player.z - 24, x: race.player.x + 0.28, age: 0.16, life: 0.9, hero: true, burn: false, seed: 139 },
+      { z: race.player.z - 66, x: race.player.x + 0.32, age: 0.42, life: 0.9, hero: true, burn: false, seed: 149 },
+      { z: (rival.z - 40 + L) % L, x: rival.x - 0.14, age: 0.30, life: 0.9, hero: false, burn: false, seed: 151 },
+    ];
+    race.heroPalm = true;
+    return { screen: 'race', race };
+  }
+  if (name === 'startline') {
+    // The CIRCUIT frame (v10): the final lap, nineteen segments
+    // short of the line — the checkered band across the asphalt
+    // and the TIDEBREAK gantry beyond it both in frame, the
+    // minimap's closed loop in the corner. Proof the track is a
+    // circuit: the lap ends where it began.
+    const race = createRace(TRACKS[0], 7, { raceIndex: 1 });
+    race.phase = 'race';
+    settle(race, 300, { throttle: true, brake: false, steer: 0, burn: false });
+    const L = race.road.totalLength;
+    race.player.lap = 3;
+    // Nineteen segments short of the line: the checkered band sits
+    // clear above the hero's roof in frame, and the gantry at
+    // segment 2 (twenty-one out) falls inside its own scale gate.
+    // (First staging sat thirteen out — the line hid behind the
+    // car and the gantry never drew.)
+    race.player.z = L - 19 * SEG_LEN;
+    race.player.x = -0.10;
+    race.player.speed = toUnits(163);
+    race.heat = 58;
+    race.burning = true;
+    race.gateTime = 41;
+    arrange(race, 1); // P2, chasing the leader home
+    race.position = 2;
+    race.fieldGap = 1.2;
+    const leader = race.racers[1];
+    leader.z = (race.player.z + 2600) % L;
+    leader.x = 0.30;
+    race.nearest = { racer: leader, gapSec: 0.6 };
+    race.message = 'FINAL LAP — THE SEA IS AT THE GATE';
+    race.messageTime = 999;
+    race.marks = [];
+    race.puffs = [
+      { z: race.player.z - 30, x: race.player.x - 0.32, age: 0.16, life: 0.9, hero: true, burn: true, seed: 157 },
+      { z: race.player.z - 74, x: race.player.x + 0.30, age: 0.26, life: 0.9, hero: true, burn: true, seed: 163 },
+    ];
+    race.heroPalm = true;
+    return { screen: 'race', race };
   }
   // opener
   const race = createRace(TRACKS[0], 7, { raceIndex: 1 });
