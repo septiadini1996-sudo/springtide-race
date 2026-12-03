@@ -268,13 +268,30 @@ export function drawHelp(ctx) {
     ['read it at the bottom of the screen, and drive the rule, not the road.', PALETTE.ink],
     ['THE KEYS', PALETTE.maroon],
     ['↑ / W throttle • ↓ / S brake • ← → or A D steer • SPACE burn heat', PALETTE.ink],
-    ['ENTER select / next race • R retry • ESC menu', PALETTE.ink],
+    ['ENTER select / next race • R retry race • ESC pause (in a race) / menu', PALETTE.ink],
   ];
   lines.forEach(([str, color], i) => {
     const isHead = color === PALETTE.maroon;
     text(ctx, str, 44, 150 + i * 40, isHead ? 24 : 20, color, isHead ? FONT : FONT_BODY);
   });
   text(ctx, 'ESC — BACK TO MENU', 44, 716, 20, PALETTE.teal, FONT_BODY);
+}
+
+/** The pause card, laid over the frozen race: resume, restart, or quit. */
+export function drawPause(ctx) {
+  const { width: W, height: H } = VIEW;
+  ctx.fillStyle = 'rgba(6,37,78,0.72)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = PALETTE.navy;
+  ctx.fillRect(W / 2 - 260, H / 2 - 130, 520, 260);
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(W / 2 - 260, H / 2 - 130, 520, 260);
+  text(ctx, 'PAUSED', W / 2, H / 2 - 62, 64, PALETTE.cream, FONT, 'center');
+  text(ctx, 'THE SEA WAITS FOR NO ONE — EXCEPT NOW', W / 2, H / 2 - 22, 19, PALETTE.gold, FONT_BODY, 'center');
+  text(ctx, 'ESC — RESUME', W / 2, H / 2 + 34, 24, PALETTE.cream, FONT, 'center');
+  text(ctx, 'R — RESTART THE RACE', W / 2, H / 2 + 68, 24, PALETTE.cream, FONT, 'center');
+  text(ctx, 'Q — QUIT TO MENU', W / 2, H / 2 + 102, 24, PALETTE.cream, FONT, 'center');
 }
 
 /** THE FIELD GUIDE: every car by silhouette, every circuit by shape. */

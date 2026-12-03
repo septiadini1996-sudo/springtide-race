@@ -6,7 +6,7 @@ import { DRIVERS, PARTS } from './cars.js';
 import { createRace, stepRace } from './physics.js';
 import { drawRace } from './render.js';
 import { drawHud } from './hud.js';
-import { drawMenu, drawAlmanac, drawResults, drawGarage, drawHelp, menuLabels } from './menu.js';
+import { drawMenu, drawAlmanac, drawResults, drawGarage, drawHelp, drawPause, menuLabels } from './menu.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -35,9 +35,11 @@ let screen = 'menu';
 let race = null;
 let menuIndex = 0;
 let quick = false;
+let paused = false;
 
 function startRace() {
   quick = false;
+  paused = false;
   const cup = CUPS[Math.floor(champ.raceIndex / 4)];
   champ.cupName = cup.name;
   const track = TRACKS[cup.races[champ.raceIndex % 4]];
@@ -51,6 +53,7 @@ function startRace() {
 
 function startQuickRace() {
   quick = true;
+  paused = false;
   race = createRace(TRACKS[0], 7, { raceIndex: 0, standings: champ.standings });
   champ.counted = false;
   screen = 'race';
@@ -97,6 +100,19 @@ function handleKey(code) {
   } else if (screen === 'almanac' || screen === 'garage' || screen === 'help') {
     if (code === 'Escape' || code === 'Enter') screen = 'menu';
     if (screen === 'almanac' && code === 'KeyA') screen = 'menu';
+  } else if (screen === 'race') {
+    if (code === 'Escape') {
+      paused = !paused;
+      if (paused) for (const k in keys) keys[k] = false; // no stuck throttle
+    } else if (paused && code === 'KeyR') {
+      race = createRace(race.track, race.seed, { raceIndex: quick ? 0 : champ.raceIndex, standings: champ.standings });
+      champ.counted = false;
+      paused = false;
+    } else if (paused && code === 'KeyQ') {
+      paused = false;
+      quick = false;
+      screen = 'menu';
+    }
   } else if (screen === 'results') {
     if (code === 'Enter') {
       if (quick) { quick = false; screen = 'menu'; }
@@ -144,7 +160,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (screen === 'race' && race && !shotName) {
+  if (screen === 'race' && race && !shotName && !paused) {
     acc += dt;
     while (acc > STEP) {
       stepRace(race, input());
@@ -160,6 +176,7 @@ function frame(now) {
   else if (screen === 'race' || screen === 'results') {
     drawRace(ctx, race);
     drawHud(ctx, race);
+    if (screen === 'race' && paused) drawPause(ctx);
     if (screen === 'results') drawResults(ctx, race, champ);
   }
 }
