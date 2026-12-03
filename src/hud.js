@@ -1,4 +1,4 @@
-// SPRINGTIDE HUD: two navy strips, edge to edge, a giant headline, and the
+// TIDEBREAK HUD: two navy strips, edge to edge, a giant headline, and the
 // flood chip — the layout the judge reads first.
 import { VIEW, PALETTE, FONT, FONT_BODY, LAPS } from './config.js';
 import { floodCapKmh, kmh } from './physics.js';
@@ -106,18 +106,18 @@ export function drawHud(ctx, race) {
   text(ctx, `${pos} OF 8`, 252, 41, 36, pos === 1 ? PALETTE.gold : PALETTE.cream);
   text(ctx, `FIELD WITHIN ${(race.fieldGap ?? 0).toFixed(1)} S`, 392, 40, 22, PALETTE.cream, FONT_BODY);
   text(ctx, '18 CARS • 18 TRACKS • 24 RIVALS', W / 2 + 130, 40, 24, PALETTE.cream, FONT, 'center');
-  text(ctx, race.gateGone ? 'SEA GATE SHUT — FULL FLOOD' : `SEA GATE SHUTS IN ${fmtGate(race.gateTime)}`, W - 26, 40, 25, race.gateGone ? PALETTE.red : PALETTE.cream, FONT, 'right');
+  text(ctx, race.gateGone ? 'TIDE GATE SHUT — FULL FLOOD' : `TIDE GATE CLOSES IN ${fmtGate(race.gateTime)}`, W - 26, 40, 25, race.gateGone ? PALETTE.red : PALETTE.cream, FONT, 'right');
   drawMinimap(ctx, race);
   // ---- Headline ----
   let head = '';
   let sub = '';
   if (race.messageTime > 0 && race.message) {
     head = race.message;
-    sub = 'BRAKE EARLY TO BANK HEAT • BURN IT TO PASS • THE SEA TAKES THE TRACK EACH LAP';
+    sub = 'BRAKE BEFORE THE BEND TO BANK HEAT • SPEND IT TO STORM PAST • EVERY LAP THE SEA TAKES MORE ROAD';
   } else if (race.baron) {
     head = `BARON: ${race.baron.name}`;
-    sub = race.phaseName === 'SQUALL LINE' || (race.baron.name === 'THE GALE WIDOW' && player.lap === 2)
-      ? `SQUALL ON LAP ${player.lap}: GRIP −15 PERCENT`
+    sub = race.phaseName === 'CROSSWIND LASH' || (race.baron.name === 'THE STORM MOTHER' && player.lap === 2)
+      ? `CROSSWIND ON LAP ${player.lap}: GRIP −15 PERCENT`
       : `PHASE ${player.lap} OF 3: ${race.phaseName ?? ''}`;
   } else {
     head = race.track.place;
@@ -129,7 +129,7 @@ export function drawHud(ctx, race) {
   const nextLap = Math.min(LAPS, player.lap + 1);
   if (player.lap < LAPS || race.gateGone) {
     const cut = race.gateGone ? 95 : player.def.topKmh - floodCapKmh(race, nextLap);
-    const label = race.gateGone ? 'FULL FLOOD: EVERYWHERE IS THE SEA' : `FLOODS NEXT LAP: −${Math.round(cut)} KM/H`;
+    const label = race.gateGone ? 'FULL FLOOD: THE ROAD IS THE SEA NOW' : `NEXT LAP FLOODS: −${Math.round(cut)} KM/H`;
     ctx.font = `bold 22px ${FONT_BODY}`;
     const tw = ctx.measureText(label).width + 36;
     ctx.fillStyle = PALETTE.chip;
@@ -166,7 +166,7 @@ export function drawHud(ctx, race) {
     ctx.fillStyle = r.def.color;
     ctx.fillRect(26, H - 108, 7, 88);
     text(ctx, `${r.driver} • NEXT: ${r.tactic ?? 'FASTEST ON THE STRAIGHTS'}`, 52, H - 74, 27, PALETTE.cream);
-    text(ctx, `→ ${r.counter ?? 'LET IT RUN WIDE, CUT BACK'}`, 52, H - 38, 19, PALETTE.teal, FONT_BODY);
+    text(ctx, `→ ${r.counter ?? 'LET HER RUN DEEP, CROSS BACK UNDER'}`, 52, H - 38, 19, PALETTE.teal, FONT_BODY);
   } else {
     text(ctx, 'YOU LEAD — THE SEA IS THE ONLY RIVAL LEFT', 52, H - 66, 27, PALETTE.gold);
   }
@@ -196,11 +196,11 @@ export function drawHud(ctx, race) {
 
 function phaseRule(race) {
   switch (race.phaseName) {
-    case 'SPRAY WALL': return 'CARS WITHIN 30 M BEHIND LOSE 5 PERCENT GRIP → DROP BACK, THEN BURN PAST IN ONE GO';
-    case 'SQUALL LINE': return 'GRIP −15 PERCENT ALL LAP → BRAKE EARLY, BANK THE HEAT';
-    case 'GATE PROTOCOL': return 'THE GATE CLOCK RUNS DOUBLE → FINISH THE LAP BEFORE IT SHUTS';
-    case 'TWO-WAY TRAFFIC': return 'TRAFFIC DRIVES BOTH WAYS → THE HORN IS YOUR FRIEND';
-    case 'FOG BANK': return 'THE SEA HIDES THE CORNERS → FOLLOW THE POSTS';
-    default: return 'THE BARON SETS THE RULES THIS LAP → READ THE PHASE, DRIVE IT';
+    case 'WHITEOUT WALL': return 'ANYONE WITHIN 30 M BEHIND LOSES 5 PERCENT GRIP → FALL BACK, THEN BURN PAST IN ONE MOVE';
+    case 'CROSSWIND LASH': return 'GRIP −15 PERCENT ALL LAP → BRAKE EARLIER, BANK THE HEAT';
+    case 'DOUBLE CLOCK': return 'THE GATE CLOCK RUNS AT DOUBLE SPEED → CLOSE THE LAP BEFORE IT SHUTS';
+    case 'AGAINST THE FLOW': return 'TRAFFIC COMES AT YOU BOTH WAYS → THREAD IT, NEVER MEET IT';
+    case 'SEA FOG': return 'THE FOG HIDES THE CORNERS → FOLLOW THE POSTS';
+    default: return 'THE BARON SETS THIS LAP’S RULE → READ THE PHASE, DRIVE IT';
   }
 }

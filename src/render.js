@@ -1,4 +1,4 @@
-// SPRINGTIDE rendering: flat shapes, bold colours, no gradients except the
+// TIDEBREAK rendering: flat shapes, bold colours, no gradients except the
 // sky. A causeway between two seas, flat buildings, red-and-white posts,
 // and low wide cars with slatted rears — drawn entirely in code.
 import { VIEW, SEG_LEN } from './config.js';

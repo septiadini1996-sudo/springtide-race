@@ -1,4 +1,4 @@
-// SPRINGTIDE — entry point. Screens: menu, almanac, race, results.
+// TIDEBREAK — entry point. Screens: menu, almanac, race, results.
 // The championship is three cups of four races; the sea is always coming.
 import { VIEW, STEP } from './config.js';
 import { TRACKS, CUPS } from './tracks.js';

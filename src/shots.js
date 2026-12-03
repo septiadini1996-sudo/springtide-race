@@ -1,5 +1,5 @@
 // Deterministic staging for the four judging frames, mirroring the
-// reference frames: a sunset race with a fresh BRAKED EARLY headline, the
+// reference frames: a sunset race with a fresh BRAKED SMART headline, the
 // Gale Widow's spray wall in the rain, the almanac, and a P1 result.
 import { TRACKS } from './tracks.js';
 import { CARS, DRIVERS, PARTS } from './cars.js';
@@ -85,7 +85,7 @@ export function stageShot(name) {
     race.position = 5;
     race.fieldGap = 5.2;
     race.squall = true;
-    race.phaseName = 'SPRAY WALL';
+    race.phaseName = 'WHITEOUT WALL';
     race.messageTime = 0;
     return { screen: 'race', race };
   }
@@ -99,15 +99,15 @@ export function stageShot(name) {
     }
     const standings = [
       { name: 'YOU', points: 13 },
-      { name: 'IDA MARROW', points: 12 },
-      { name: 'JORY PENHALLOW', points: 8 },
-      { name: 'TAMSIN QUAYLE', points: 6 },
-      { name: 'BRAM HESKETH', points: 1 },
-      { name: 'CASS MERRIDEW', points: 0 },
-      ...DRIVERS.filter((d) => !['IDA MARROW', 'JORY PENHALLOW', 'TAMSIN QUAYLE', 'BRAM HESKETH', 'CASS MERRIDEW'].includes(d.name)).map((d) => ({ name: d.name, points: 0 })),
+      { name: 'NARA VOSS', points: 12 },
+      { name: 'KASPAR WEIL', points: 8 },
+      { name: 'MIRA SOLENNE', points: 6 },
+      { name: 'SILAS BRANDT', points: 1 },
+      { name: 'FREYA LUND', points: 0 },
+      ...DRIVERS.filter((d) => !['NARA VOSS', 'KASPAR WEIL', 'MIRA SOLENNE', 'SILAS BRANDT', 'FREYA LUND'].includes(d.name)).map((d) => ({ name: d.name, points: 0 })),
     ];
     const champ = {
-      standings, medals: 2, feats: 13, cupName: 'SPRING TIDE CUP',
+      standings, medals: 2, feats: 13, cupName: 'FIRST LIGHT CUP',
       parts: PARTS.slice(0, 4),
     };
     return { screen: 'results', race, champ };
@@ -124,17 +124,17 @@ export function stageShot(name) {
   arrange(race, 2); // P3 of 8
   race.position = 3;
   race.fieldGap = 1.8;
-  race.message = 'BRAKED EARLY +24 HEAT';
+  race.message = 'BRAKED SMART +24 HEAT';
   race.messageTime = 999;
   race.brakeHeld = true; // the staged moment is a brake: lights lit
   // The next rival ahead is Vesna Orlo; make sure she appears exactly once.
   const vesna = race.racers[1];
   const present = new Set(race.racers.map((r) => r.driver));
   const spare = ['WREN HALVORSEN', 'OSKAR LINDQVIST', 'MAREN VOSS'].find((nm) => !present.has(nm)) ?? 'WREN HALVORSEN';
-  race.racers.forEach((r) => { if (!r.isPlayer && r !== vesna && r.driver === 'VESNA ORLO') r.driver = spare; });
-  vesna.driver = 'VESNA ORLO';
-  vesna.tactic = 'BRAKES LATE INTO T1';
-  vesna.counter = 'LET IT RUN WIDE, CUT BACK';
+  race.racers.forEach((r) => { if (!r.isPlayer && r !== vesna && r.driver === 'SASKIA RENN') r.driver = spare; });
+  vesna.driver = 'SASKIA RENN';
+  vesna.tactic = 'BRAKES AT THE LAST MARKER';
+  vesna.counter = 'LET HER RUN DEEP, CROSS BACK UNDER';
   race.nearest = { racer: vesna, gapSec: 0.8 };
   return { screen: 'race', race };
 }

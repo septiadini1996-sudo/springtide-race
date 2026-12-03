@@ -1,4 +1,4 @@
-// The eighteen circuits of SPRINGTIDE, named for their shapes. Corner
+// The eighteen circuits of TIDEBREAK, named for their shapes. Corner
 // counts are the game's real counts and sum to 147. Sections are built
 // deterministically from each circuit's seed: straights and corners whose
 // total turning walks a closed loop, which is also how the almanac draws
@@ -54,24 +54,24 @@ function buildSections(seed, corners, totalSegs) {
 }
 
 const DEFS = [
-  ['THE HOOK', 'LANTERN SPIRAL', 11, 50],
-  ['THE SPIRAL', 'GALLEY REACH', 12, 53],
-  ['THE EIGHT', 'FIGUREHEAD BAY', 10, 46],
-  ['THE BAR', 'SANDBAR STRAIGHT', 8, 42],
-  ['THE CLAW', 'CRAB POT TURN', 12, 51],
-  ['THE RING', 'HARBOUR RING', 9, 45],
-  ['THE STAIRS', 'PILOT STEPS', 5, 38],
-  ['THE QUAY', 'NORTH QUAY', 5, 37],
-  ['THE MAZE', 'OLD TOWN WARREN', 20, 67],
-  ['THE SWEEP', 'GULL SWEEP', 9, 44],
-  ['THE BANK', 'MUD BANK', 3, 34],
-  ['THE NECK', 'BOTTLENECK', 7, 40],
-  ['THE BEAN', 'KIDNEY COVE', 5, 38],
-  ['THE SLIP', 'SLIPWAY', 6, 39],
-  ['THE WINDLASS', 'ANCHOR TURN', 5, 38],
-  ['THE PEANUT', 'SHELL FLAT', 4, 35],
-  ['THE KEYHOLE', 'LOCK GATE', 7, 41],
-  ['THE COMB', 'REEF TEETH', 9, 46],
+  ['THE LIGHTHOUSE', 'BEACON POINT', 11, 50],
+  ['THE WHIRLPOOL', 'MAELSTROM REACH', 12, 53],
+  ['THE INFINITY', 'PROW BAY', 10, 46],
+  ['THE BREAKWATER', 'SHOAL STRAIGHT', 8, 42],
+  ['THE PINCER', 'TRAP TURN', 12, 51],
+  ['THE CIRCUIT', 'PORT RING', 9, 45],
+  ['THE TERRACES', 'SIGNAL STEPS', 5, 38],
+  ['THE PIER', 'NORTH PIER', 5, 37],
+  ['THE LABYRINTH', 'FISHMARKET WARREN', 20, 67],
+  ['THE SWOOP', 'SHINGLE SWEEP', 9, 44],
+  ['THE SHOAL', 'MUD FLATS', 3, 34],
+  ['THE THROAT', 'THE NARROWS', 7, 40],
+  ['THE CRESCENT', 'CRESCENT COVE', 5, 38],
+  ['THE SLIDE', 'BOAT SLIP', 6, 39],
+  ['THE CAPSTAN', 'ANCHOR BEND', 5, 38],
+  ['THE COCKLE', 'COCKLE FLAT', 4, 35],
+  ['THE LOCK', 'CANAL GATE', 7, 41],
+  ['THE RAKE', 'CORAL TEETH', 9, 46],
 ];
 
 export const TRACKS = DEFS.map(([name, place, corners, segs], i) => ({
@@ -86,8 +86,8 @@ export const TRACKS = DEFS.map(([name, place, corners, segs], i) => ({
 // The championship: three cups of four races over the first twelve
 // circuits. A baron drives every third race; each cup final is race 4.
 export const CUPS = [
-  { name: 'SPRING TIDE CUP', races: [0, 1, 2, 3] },
-  { name: 'GALE CUP', races: [4, 5, 6, 7] },
-  { name: 'LANTERN CUP', races: [8, 9, 10, 11] },
+  { name: 'FIRST LIGHT CUP', races: [0, 1, 2, 3] },
+  { name: 'HIGH WATER CUP', races: [4, 5, 6, 7] },
+  { name: 'LAST CROSSING CUP', races: [8, 9, 10, 11] },
 ];
 export const BARON_RACES = { 2: 0, 5: 1, 8: 2, 11: 3 }; // raceIndex → BARONS index

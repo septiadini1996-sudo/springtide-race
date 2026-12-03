@@ -1,4 +1,4 @@
-// SPRINGTIDE physics: a causeway, eight cars, the tide coming in.
+// TIDEBREAK physics: a causeway, eight cars, the tide coming in.
 // Systems, all real: brake heat (bank it by braking early, burn it to
 // pass), the flood (each lap the sea takes more of the track and caps its
 // speed), the sea gate (a countdown to total flood), baron phases, and
@@ -161,7 +161,7 @@ export function stepRace(race, input) {
   race.gateTime -= dt;
   if (race.gateTime <= 0 && !race.gateGone) {
     race.gateGone = true;
-    showMessage(race, 'THE SEA GATE HAS SHUT — FULL FLOOD', 2);
+    showMessage(race, 'THE TIDE GATE HAS SHUT — FULL FLOOD', 2);
   }
   const lap = player.lap;
   const seg = segAt(race, player.z);
@@ -171,8 +171,8 @@ export function stepRace(race, input) {
   let phaseName = null;
   if (race.baron) {
     phaseName = race.baron.phases[Math.min(2, lap - 1)];
-    if (phaseName === 'SQUALL LINE' || (race.baron.name === 'THE GALE WIDOW' && lap === 2)) grip *= 0.85;
-    if (phaseName === 'SPRAY WALL') {
+    if (phaseName === 'CROSSWIND LASH' || (race.baron.name === 'THE STORM MOTHER' && lap === 2)) grip *= 0.85;
+    if (phaseName === 'WHITEOUT WALL') {
       const near = race.racers.some((r) => !r.isPlayer && r.z > player.z && r.z - player.z < 700);
       if (near) grip *= 0.95;
     }
@@ -206,7 +206,7 @@ export function stepRace(race, input) {
     race.brakeHeld = false;
     if (race.brakeForCorner && player.speed <= race.brakeStartSpeed * 0.88) {
       race.stats.earlyBrakes += 1;
-      showMessage(race, `BRAKED EARLY +${Math.max(8, Math.round(race.stats.heatBanked))} HEAT`, 1.1);
+      showMessage(race, `BRAKED SMART +${Math.max(8, Math.round(race.stats.heatBanked))} HEAT`, 1.1);
     }
     race.brakeForCorner = false;
   }
@@ -224,7 +224,7 @@ export function stepRace(race, input) {
       if (!race.inFlood && player.speed > cap * 1.12) {
         race.stats.steamThroughs += 1;
         race.spray = 1;
-        showMessage(race, 'STEAM-THROUGH! +60', 1.1);
+        showMessage(race, 'THREADED THE GAP! +60', 1.1);
       }
       player.speed = Math.max(cap, player.speed - 190 * dt);
     }

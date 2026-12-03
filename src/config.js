@@ -1,4 +1,4 @@
-// SPRINGTIDE — a causeway racing game. Configuration and THE LOCKED
+// TIDEBREAK — a causeway racing game. Configuration and THE LOCKED
 // PALETTE (Cio, 3 Dec 2026: from today onward we stay consistent with
 // these colours): deep navy panels, azure sky, cyan sea, vivid gold.
 export const VIEW = { width: 1280, height: 800 };

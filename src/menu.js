@@ -1,4 +1,4 @@
-// SPRINGTIDE screens: the paper almanac and the split results — drawn to
+// TIDEBREAK screens: the paper almanac and the split results — drawn to
 // the same flat grammar as the race: cream paper, navy ink, gold numbers,
 // teal cards.
 import { VIEW, PALETTE, FONT, FONT_BODY, FONT_SERIF, LAPS } from './config.js';
@@ -124,13 +124,13 @@ export function drawCarSideFlat(ctx, x, baseY, w, color, shape = 0) {
 /** The title screen: paper, a hero silhouette, the championship in brief. */
 export function drawMenu(ctx, standings, champStarted) {
   paperBg(ctx);
-  text(ctx, 'SPRINGTIDE', 40, 112, 96, PALETTE.navy);
-  text(ctx, 'RACE THE CAUSEWAY BEFORE THE SEA TAKES IT', 44, 146, 21, PALETTE.maroon, FONT_BODY);
+  text(ctx, 'TIDEBREAK', 40, 112, 96, PALETTE.navy);
+  text(ctx, 'OUTRUN THE RISING SEA', 44, 146, 21, PALETTE.maroon, FONT_BODY);
   drawCarSideFlat(ctx, 700, 210, 480, '#F97A1E', 0);
   text(ctx, '18 CARS • 18 TRACKS • 147 CORNERS • 24 RIVALS • 24 PARTS • 3 CUPS', 44, 226, 22, PALETTE.ink);
   text(ctx, 'Brake early to bank heat. Burn it to pass. Each lap the sea takes more of the track.', 44, 262, 19, PALETTE.ink, FONT_BODY);
   text(ctx, champStarted ? 'ENTER — NEXT RACE' : 'ENTER — START THE CHAMPIONSHIP', 44, 330, 30, PALETTE.maroon);
-  text(ctx, 'A — THE ALMANAC', 44, 372, 20, PALETTE.teal, FONT_BODY);
+  text(ctx, 'A — THE FIELD GUIDE', 44, 372, 20, PALETTE.teal, FONT_BODY);
   // Track tiles, nine across, two down.
   TRACKS.forEach((t, i) => {
     const col = i % 9;
@@ -149,15 +149,15 @@ export function drawMenu(ctx, standings, champStarted) {
   }
 }
 
-/** THE ALMANAC: every car by silhouette, every circuit by shape. */
+/** THE FIELD GUIDE: every car by silhouette, every circuit by shape. */
 export function drawAlmanac(ctx, race) {
   paperBg(ctx);
   const { width: W } = VIEW;
   ctx.font = `800 60px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.navy;
-  ctx.fillText('THE ALMANAC', 26, 72);
-  text(ctx, '18 CARS BY SILHOUETTE • 18 CIRCUITS BY SHAPE', W - 26, 64, 22, PALETTE.maroon, FONT, 'right');
+  ctx.fillText('THE FIELD GUIDE', 26, 72);
+  text(ctx, '18 MACHINES BY PROFILE • 18 CIRCUITS BY OUTLINE', W - 26, 64, 22, PALETTE.maroon, FONT, 'right');
   // Cars: nine across, two down.
   CARS.forEach((car, i) => {
     const col = i % 9;
@@ -201,10 +201,10 @@ export function drawAlmanac(ctx, race) {
   });
   // Tiles.
   const tiles = [
-    ['147', 'CORNERS', '18 TRACKS, BY CURVATURE'],
+    ['147', 'CORNERS', 'COUNTED CURVE BY CURVE'],
     ['24', 'PARTS', '4 SLOTS × 6'],
     ['36', 'MEDALS', '3 CUPS × 4 RACES × 3'],
-    ['24', 'RIVALS', '12 TEMPERS'],
+    ['24', 'RIVALS', 'TWELVE TEMPERS'],
     ['48', 'TIDE RACES', '3 CUPS × 4 RACES × 4 TIDES'],
     ['12', 'BARON PHASES', '4 TIDE BARONS × 3'],
   ];
@@ -309,7 +309,7 @@ export function drawResults(ctx, race, champ) {
   ctx.stroke();
   text(ctx, grade.letter, 96, 240, 118, PALETTE.gold, FONT, 'center');
   text(ctx, `GRADE • SCORE ${grade.score}`, 186, 166, 28, PALETTE.cream);
-  text(ctx, `BEAT THE TIDE BY ${Math.max(0, Math.round(race.gateTime))} S`, 186, 208, 35, PALETTE.gold);
+  text(ctx, `OUTRAN THE SEA BY ${Math.max(0, Math.round(race.gateTime))} S`, 186, 208, 35, PALETTE.gold);
   const medals = champ?.medals ?? (place <= 3 ? 1 : 0);
   const feats = champ?.feats ?? 0;
   text(ctx, `MEDALS ${medals} OF 36 • FEATS ${feats} OF 36`, 186, 242, 20, PALETTE.cream, FONT_BODY);
@@ -327,7 +327,7 @@ export function drawResults(ctx, race, champ) {
     }
   }
   // At the line.
-  text(ctx, `AT THE LINE • ${res.margin.toFixed(2)} S CLEAR`, 26, 330, 21, PALETTE.cream);
+  text(ctx, `PHOTO FINISH • ${res.margin.toFixed(2)} S CLEAR`, 26, 330, 21, PALETTE.cream);
   const sy = 344;
   ctx.fillStyle = '#0B4A7A';
   ctx.fillRect(26, sy, 530, 190);
@@ -348,15 +348,15 @@ export function drawResults(ctx, race, champ) {
   const rk = res.risk;
   ctx.fillStyle = 'rgba(4,24,54,0.5)';
   ctx.fillRect(26, 560, 530, 128);
-  text(ctx, `POINTS BY RISK TAKEN • ${rk.total}`, 44, 598, 21, PALETTE.gold);
+  text(ctx, `THE RISK LEDGER • ${rk.total}`, 44, 598, 21, PALETTE.gold);
   const s = race.stats;
   text(ctx, `EARLY BRAKES ${s.earlyBrakes}`, 44, 634, 17, PALETTE.cream, FONT_BODY);
   text(ctx, `+${rk.earlyBrakes}`, 250, 634, 17, PALETTE.cream, FONT_BODY, 'right');
-  text(ctx, `PASSES ${s.passes}`, 44, 664, 17, PALETTE.cream, FONT_BODY);
+  text(ctx, `OVERTAKES ${s.passes}`, 44, 664, 17, PALETTE.cream, FONT_BODY);
   text(ctx, `+${rk.passes}`, 250, 664, 17, PALETTE.cream, FONT_BODY, 'right');
-  text(ctx, `STEAM-THROUGHS ${s.steamThroughs}`, 286, 634, 17, PALETTE.cream, FONT_BODY);
+  text(ctx, `GAP THREADS ${s.steamThroughs}`, 286, 634, 17, PALETTE.cream, FONT_BODY);
   text(ctx, `+${rk.steamThroughs}`, 538, 634, 17, PALETTE.cream, FONT_BODY, 'right');
-  text(ctx, `CLEAN CORNERS ${s.cleanCorners}`, 286, 664, 17, PALETTE.cream, FONT_BODY);
+  text(ctx, `CLEAN ARCS ${s.cleanCorners}`, 286, 664, 17, PALETTE.cream, FONT_BODY);
   text(ctx, `+${rk.cleanCorners}`, 538, 664, 17, PALETTE.cream, FONT_BODY, 'right');
   // Right column: top-10 laps.
   const rx = 606;
@@ -374,7 +374,7 @@ export function drawResults(ctx, race, champ) {
     if (i === 0) text(ctx, 'NEW BEST', rx + 536, y, 15, PALETTE.gold, FONT);
   });
   // Standings.
-  const cupName = champ?.cupName ?? 'SPRING TIDE CUP';
+  const cupName = champ?.cupName ?? 'FIRST LIGHT CUP';
   const raceInCup = (race.raceIndex % 4) + 1;
   text(ctx, `${cupName} AFTER RACE ${raceInCup} OF 4`, rx, 452, 27, PALETTE.gold);
   const standings = champ?.standings ?? race.standings;
