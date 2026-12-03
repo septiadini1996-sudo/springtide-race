@@ -2,8 +2,8 @@
 // the same flat grammar as the race: cream paper, navy ink, gold numbers,
 // teal cards.
 import { VIEW, PALETTE, FONT, FONT_BODY, FONT_SERIF, LAPS } from './config.js';
-import { TRACKS } from './tracks.js';
-import { CARS, PARTS } from './cars.js';
+import { TRACKS, CUPS, BARON_RACES } from './tracks.js';
+import { CARS, PARTS, PART_SLOTS, BARONS } from './cars.js';
 import { circuitPoints } from './hud.js';
 
 function text(ctx, str, x, y, size, color, font = FONT, align = 'left') {
@@ -121,32 +121,106 @@ export function drawCarSideFlat(ctx, x, baseY, w, color, shape = 0) {
   }
 }
 
-/** The title screen: paper, a hero silhouette, the championship in brief. */
-export function drawMenu(ctx, standings, champStarted) {
+/** The main menu (Cio, 3 Dec): a real menu before the racing —
+ * five choices, arrow-key navigable, the next race carded beside the
+ * hero car. The track tiles moved to the Field Guide, where they
+ * belong. */
+export function menuLabels(champStarted) {
+  return [
+    champStarted ? 'NEXT RACE' : 'START THE CHAMPIONSHIP',
+    'QUICK RACE — THE LIGHTHOUSE',
+    'THE FIELD GUIDE',
+    'GARAGE — PARTS',
+    'HOW TO PLAY',
+  ];
+}
+
+export function drawMenu(ctx, champ, sel) {
+  const started = champ.raceIndex > 0 || champ.medals > 0;
   paperBg(ctx);
   text(ctx, 'TIDEBREAK', 40, 112, 96, PALETTE.navy);
   text(ctx, 'OUTRUN THE RISING SEA', 44, 146, 21, PALETTE.maroon, FONT_BODY);
   drawCarSideFlat(ctx, 700, 210, 480, '#F97A1E', 0);
   text(ctx, '18 CARS • 18 TRACKS • 147 CORNERS • 24 RIVALS • 24 PARTS • 3 CUPS', 44, 226, 22, PALETTE.ink);
   text(ctx, 'Brake early to bank heat. Burn it to pass. Each lap the sea takes more of the track.', 44, 262, 19, PALETTE.ink, FONT_BODY);
-  text(ctx, champStarted ? 'ENTER — NEXT RACE' : 'ENTER — START THE CHAMPIONSHIP', 44, 330, 30, PALETTE.maroon);
-  text(ctx, 'A — THE FIELD GUIDE', 44, 372, 20, PALETTE.teal, FONT_BODY);
-  // Track tiles, nine across, two down.
-  TRACKS.forEach((t, i) => {
-    const col = i % 9;
-    const row = Math.floor(i / 9);
-    const x = 40 + col * 134;
-    const y = 420 + row * 120;
-    ctx.fillStyle = '#015590';
-    ctx.fillRect(x, y, 124, 108);
-    text(ctx, `${t.corners}`, x + 112, y + 34, 22, PALETTE.gold, FONT, 'right');
-    text(ctx, t.name, x + 62, y + 96, 12, PALETTE.cream, FONT, 'center');
+  // The five choices, the selected one on a navy bar.
+  menuLabels(started).forEach((label, i) => {
+    const y = 330 + i * 52;
+    if (i === sel) {
+      ctx.fillStyle = PALETTE.navy;
+      ctx.fillRect(36, y - 36, 470, 48);
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fillRect(36, y - 36, 6, 48);
+      text(ctx, label, 58, y, 28, PALETTE.cream);
+    } else {
+      text(ctx, label, 58, y, 28, PALETTE.ink);
+    }
   });
-  text(ctx, 'CONTROLS: ↑ THROTTLE • ↓ BRAKE (BANK HEAT) • SPACE BURN HEAT • ← → STEER', 44, 716, 17, PALETTE.ink, FONT_BODY);
-  if (champStarted && standings) {
-    const top = standings.slice(0, 3).map((s, i) => `${i + 1}. ${s.name} ${s.points}`).join('   ');
+  // The next race, carded under the hero car.
+  const cup = CUPS[Math.floor(champ.raceIndex / 4)];
+  const track = TRACKS[cup.races[champ.raceIndex % 4]];
+  ctx.fillStyle = PALETTE.navy;
+  ctx.fillRect(700, 268, 480, 168);
+  text(ctx, 'NEXT RACE', 724, 302, 19, PALETTE.gold);
+  text(ctx, track.name, 724, 344, 40, PALETTE.cream);
+  text(ctx, `${cup.name} • RACE ${champ.raceIndex + 1} OF 12 • ${track.corners} CORNERS`, 724, 378, 19, PALETTE.cream, FONT_BODY);
+  const baronIdx = BARON_RACES[champ.raceIndex];
+  text(ctx, baronIdx !== undefined ? `BARON RACE — ${BARONS[baronIdx].name}` : `AT ${track.place}`, 724, 408, 19, PALETTE.gold, FONT_BODY);
+  text(ctx, 'MENU: ↑ ↓ CHOOSE • ENTER SELECT — IN RACE: ↑ THROTTLE • ↓ BRAKE (BANK HEAT) • SPACE BURN HEAT • ← → STEER', 44, 716, 17, PALETTE.ink, FONT_BODY);
+  if (started && champ.standings) {
+    const top = champ.standings.slice(0, 3).map((s2, i) => `${i + 1}. ${s2.name} ${s2.points}`).join('   ');
     text(ctx, `STANDINGS: ${top}`, 44, 762, 17, PALETTE.maroon, FONT_BODY);
   }
+}
+
+/** THE GARAGE: the twenty-four parts by slot, the earned ones lit. */
+export function drawGarage(ctx, champ) {
+  paperBg(ctx);
+  text(ctx, 'THE GARAGE', 40, 88, 64, PALETTE.navy);
+  text(ctx, 'FOUR SLOTS • SIX PARTS EACH • EARNED BY RISK AND RESULTS', 44, 124, 20, PALETTE.maroon, FONT_BODY);
+  PART_SLOTS.forEach((slot, si) => {
+    const x = 40 + si * 305;
+    ctx.fillStyle = PALETTE.navy;
+    ctx.fillRect(x, 160, 285, 44);
+    text(ctx, slot, x + 142, 190, 24, PALETTE.gold, FONT, 'center');
+    for (let k = 0; k < 6; k += 1) {
+      const part = PARTS[si + k * 4];
+      const owned = champ.parts.includes(part);
+      const y = 248 + k * 62;
+      ctx.fillStyle = owned ? '#015590' : 'rgba(1,85,144,0.25)';
+      ctx.fillRect(x, y - 30, 285, 44);
+      text(ctx, part, x + 14, y, 19, owned ? PALETTE.cream : PALETTE.ink);
+      if (owned) text(ctx, '●', x + 262, y, 16, PALETTE.gold, FONT, 'center');
+    }
+  });
+  text(ctx, 'Win parts by racing: one new part joins the garage after every championship race.', 44, 660, 19, PALETTE.ink, FONT_BODY);
+  text(ctx, 'ESC — BACK TO MENU', 44, 716, 20, PALETTE.teal, FONT_BODY);
+}
+
+/** HOW TO PLAY: the loop, the sea, the barons, the keys. */
+export function drawHelp(ctx) {
+  paperBg(ctx);
+  text(ctx, 'HOW TO PLAY', 40, 88, 64, PALETTE.navy);
+  const lines = [
+    ['THE LOOP', PALETTE.maroon],
+    ['Brake BEFORE the bend, not in it — early braking banks HEAT.', PALETTE.ink],
+    ['SPACE burns heat for boost: speed you earned by braking well.', PALETTE.ink],
+    ['Overtakes, clean arcs and gap threads pay RISK POINTS after the race.', PALETTE.ink],
+    ['THE SEA', PALETTE.maroon],
+    ['Every lap the flood takes more of the track — drowned corners run slower.', PALETTE.ink],
+    ['When the TIDE GATE clock reaches zero, the whole lap is flood.', PALETTE.ink],
+    ['THE BARONS', PALETTE.maroon],
+    ['Four barons rule one race in three. Each sets a rule for the lap —', PALETTE.ink],
+    ['read it at the bottom of the screen, and drive the rule, not the road.', PALETTE.ink],
+    ['THE KEYS', PALETTE.maroon],
+    ['↑ / W throttle • ↓ / S brake • ← → or A D steer • SPACE burn heat', PALETTE.ink],
+    ['ENTER select / next race • R retry • ESC menu', PALETTE.ink],
+  ];
+  lines.forEach(([str, color], i) => {
+    const isHead = color === PALETTE.maroon;
+    text(ctx, str, 44, 150 + i * 40, isHead ? 24 : 20, color, isHead ? FONT : FONT_BODY);
+  });
+  text(ctx, 'ESC — BACK TO MENU', 44, 716, 20, PALETTE.teal, FONT_BODY);
 }
 
 /** THE FIELD GUIDE: every car by silhouette, every circuit by shape. */

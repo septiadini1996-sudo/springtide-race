@@ -6,7 +6,7 @@ import { DRIVERS, PARTS } from './cars.js';
 import { createRace, stepRace } from './physics.js';
 import { drawRace } from './render.js';
 import { drawHud } from './hud.js';
-import { drawMenu, drawAlmanac, drawResults } from './menu.js';
+import { drawMenu, drawAlmanac, drawResults, drawGarage, drawHelp, menuLabels } from './menu.js';
 import { stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -33,8 +33,11 @@ function freshChamp() {
 let champ = freshChamp();
 let screen = 'menu';
 let race = null;
+let menuIndex = 0;
+let quick = false;
 
 function startRace() {
+  quick = false;
   const cup = CUPS[Math.floor(champ.raceIndex / 4)];
   champ.cupName = cup.name;
   const track = TRACKS[cup.races[champ.raceIndex % 4]];
@@ -46,9 +49,17 @@ function startRace() {
   screen = 'race';
 }
 
+function startQuickRace() {
+  quick = true;
+  race = createRace(TRACKS[0], 7, { raceIndex: 0, standings: champ.standings });
+  champ.counted = false;
+  screen = 'race';
+}
+
 function countResults() {
   if (!race?.results || champ.counted) return;
   champ.counted = true;
+  if (quick) return; // A quick race is for the road, not the record.
   const res = race.results;
   const youRow = champ.standings[0];
   youRow.points += res.pointsEarned;
@@ -71,17 +82,31 @@ function countResults() {
 
 function handleKey(code) {
   if (screen === 'menu') {
-    if (code === 'Enter') startRace();
-    if (code === 'KeyA') { race = createRace(TRACKS[0], 7, { raceIndex: 0 }); screen = 'almanac'; }
-  } else if (screen === 'almanac') {
-    if (code === 'Escape' || code === 'Enter' || code === 'KeyA') screen = 'menu';
+    const n = menuLabels(champ.raceIndex > 0 || champ.medals > 0).length;
+    if (code === 'ArrowUp' || code === 'KeyW') menuIndex = (menuIndex + n - 1) % n;
+    else if (code === 'ArrowDown' || code === 'KeyS') menuIndex = (menuIndex + 1) % n;
+    else if (code === 'Enter') {
+      if (menuIndex === 0) startRace();
+      else if (menuIndex === 1) startQuickRace();
+      else if (menuIndex === 2) { race = createRace(TRACKS[0], 7, { raceIndex: 0 }); screen = 'almanac'; }
+      else if (menuIndex === 3) screen = 'garage';
+      else if (menuIndex === 4) screen = 'help';
+    } else if (code === 'KeyA') { race = createRace(TRACKS[0], 7, { raceIndex: 0 }); screen = 'almanac'; }
+    else if (code === 'KeyG') screen = 'garage';
+    else if (code === 'KeyH') screen = 'help';
+  } else if (screen === 'almanac' || screen === 'garage' || screen === 'help') {
+    if (code === 'Escape' || code === 'Enter') screen = 'menu';
+    if (screen === 'almanac' && code === 'KeyA') screen = 'menu';
   } else if (screen === 'results') {
     if (code === 'Enter') {
-      champ.raceIndex = (champ.raceIndex + 1) % 12;
-      startRace();
+      if (quick) { quick = false; screen = 'menu'; }
+      else {
+        champ.raceIndex = (champ.raceIndex + 1) % 12;
+        startRace();
+      }
     }
-    if (code === 'KeyR') { race = createRace(race.track, race.seed, { raceIndex: champ.raceIndex, standings: champ.standings }); champ.counted = false; screen = 'race'; }
-    if (code === 'Escape') screen = 'menu';
+    if (code === 'KeyR') { race = createRace(race.track, race.seed, { raceIndex: quick ? 0 : champ.raceIndex, standings: champ.standings }); champ.counted = false; screen = 'race'; }
+    if (code === 'Escape') { quick = false; screen = 'menu'; }
   }
 }
 
@@ -128,8 +153,10 @@ function frame(now) {
     }
   }
   ctx.clearRect(0, 0, VIEW.width, VIEW.height);
-  if (screen === 'menu') drawMenu(ctx, champ.standings, champ.raceIndex > 0 || champ.medals > 0);
+  if (screen === 'menu') drawMenu(ctx, champ, menuIndex);
   else if (screen === 'almanac') drawAlmanac(ctx, race);
+  else if (screen === 'garage') drawGarage(ctx, champ);
+  else if (screen === 'help') drawHelp(ctx);
   else if (screen === 'race' || screen === 'results') {
     drawRace(ctx, race);
     drawHud(ctx, race);
