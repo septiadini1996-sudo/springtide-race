@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPRINGTIDE — race the causeway before the sea takes it</title>
+<style>
+  @font-face { font-family: 'Barlow Condensed'; src: url('fonts/barlow-condensed-700.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: 'Barlow Condensed'; src: url('fonts/barlow-condensed-800.woff2') format('woff2'); font-weight: 800 900; font-display: swap; }
+  @font-face { font-family: 'Barlow Semi Condensed'; src: url('fonts/barlow-semi-condensed-600.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+  @font-face { font-family: 'Barlow Semi Condensed'; src: url('fonts/barlow-semi-condensed-700.woff2') format('woff2'); font-weight: 700 900; font-display: swap; }
+  @font-face { font-family: 'Playfair Display'; src: url('fonts/playfair-display-italic.woff2') format('woff2'); font-style: italic; font-weight: 700 900; font-display: swap; }
+  html, body { margin: 0; padding: 0; background: #10151C; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  canvas { width: min(100vw, 1280px); height: auto; aspect-ratio: 1280 / 800; display: block; background: #F3ECD8; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800" role="img" aria-label="SPRINGTIDE: a causeway racing game. Brake early to bank heat, burn it to pass, and finish before the sea gate shuts."></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

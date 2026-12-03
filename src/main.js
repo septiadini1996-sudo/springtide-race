@@ -1,0 +1,142 @@
+// SPRINGTIDE — entry point. Screens: menu, almanac, race, results.
+// The championship is three cups of four races; the sea is always coming.
+import { VIEW, STEP } from './config.js';
+import { TRACKS, CUPS } from './tracks.js';
+import { DRIVERS, PARTS } from './cars.js';
+import { createRace, stepRace } from './physics.js';
+import { drawRace } from './render.js';
+import { drawHud } from './hud.js';
+import { drawMenu, drawAlmanac, drawResults } from './menu.js';
+import { stageShot } from './shots.js';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  handleKey(e.code);
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function freshChamp() {
+  return {
+    raceIndex: 0,
+    standings: [{ name: 'YOU', points: 0 }, ...DRIVERS.map((d) => ({ name: d.name, points: 0 }))],
+    medals: 0, feats: 0, parts: [],
+    cupName: CUPS[0].name,
+    counted: false,
+  };
+}
+
+let champ = freshChamp();
+let screen = 'menu';
+let race = null;
+
+function startRace() {
+  const cup = CUPS[Math.floor(champ.raceIndex / 4)];
+  champ.cupName = cup.name;
+  const track = TRACKS[cup.races[champ.raceIndex % 4]];
+  race = createRace(track, 100 + champ.raceIndex * 17, {
+    raceIndex: champ.raceIndex,
+    standings: champ.standings,
+  });
+  champ.counted = false;
+  screen = 'race';
+}
+
+function countResults() {
+  if (!race?.results || champ.counted) return;
+  champ.counted = true;
+  const res = race.results;
+  const youRow = champ.standings[0];
+  youRow.points += res.pointsEarned;
+  res.order.forEach((r, i) => {
+    if (r.isPlayer) return;
+    const row = champ.standings.find((s) => s.name === r.driver || s.name === r.driver);
+    if (row) row.points += [10, 8, 6, 5, 4, 3, 2, 1][i] ?? 0;
+  });
+  if (res.playerPlace <= 3) champ.medals += 1;
+  const s = race.stats;
+  let f = 0;
+  if (s.earlyBrakes >= 8) f += 1;
+  if (s.passes >= 6) f += 1;
+  if (s.cleanCorners >= 8) f += 1;
+  if (res.playerPlace === 1) f += 1;
+  champ.feats = Math.min(36, champ.feats + f);
+  const part = PARTS[champ.raceIndex % PARTS.length];
+  if (!champ.parts.includes(part)) champ.parts.push(part);
+}
+
+function handleKey(code) {
+  if (screen === 'menu') {
+    if (code === 'Enter') startRace();
+    if (code === 'KeyA') { race = createRace(TRACKS[0], 7, { raceIndex: 0 }); screen = 'almanac'; }
+  } else if (screen === 'almanac') {
+    if (code === 'Escape' || code === 'Enter' || code === 'KeyA') screen = 'menu';
+  } else if (screen === 'results') {
+    if (code === 'Enter') {
+      champ.raceIndex = (champ.raceIndex + 1) % 12;
+      startRace();
+    }
+    if (code === 'KeyR') { race = createRace(race.track, race.seed, { raceIndex: champ.raceIndex, standings: champ.standings }); champ.counted = false; screen = 'race'; }
+    if (code === 'Escape') screen = 'menu';
+  }
+}
+
+function input() {
+  return {
+    throttle: !!keys.ArrowUp || !!keys.KeyW,
+    brake: !!keys.ArrowDown || !!keys.KeyS,
+    steer: (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0),
+    burn: !!keys.Space,
+  };
+}
+
+// Screenshot staging: ?shot=opener|baron|almanac|finish
+const shotName = new URLSearchParams(location.search).get('shot');
+if (shotName) {
+  const staged = stageShot(shotName);
+  screen = staged.screen;
+  race = staged.race;
+  if (staged.champ) champ = { ...freshChamp(), ...staged.champ };
+}
+
+// Start only once the bundled typefaces are in, so no frame ever falls
+// back to a system font.
+if (document.fonts?.load) {
+  document.fonts.load('32px "Barlow Condensed"');
+  document.fonts.load('800 32px "Barlow Condensed"');
+  document.fonts.load('16px "Barlow Semi Condensed"');
+  document.fonts.load('700 16px "Barlow Semi Condensed"');
+  document.fonts.load('italic 800 20px "Playfair Display"');
+}
+
+let last = performance.now();
+let acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (screen === 'race' && race && !shotName) {
+    acc += dt;
+    while (acc > STEP) {
+      stepRace(race, input());
+      acc -= STEP;
+      if (race.phase === 'finished') { countResults(); screen = 'results'; break; }
+    }
+  }
+  ctx.clearRect(0, 0, VIEW.width, VIEW.height);
+  if (screen === 'menu') drawMenu(ctx, champ.standings, champ.raceIndex > 0 || champ.medals > 0);
+  else if (screen === 'almanac') drawAlmanac(ctx, race);
+  else if (screen === 'race' || screen === 'results') {
+    drawRace(ctx, race);
+    drawHud(ctx, race);
+    if (screen === 'results') drawResults(ctx, race, champ);
+  }
+}
+Promise.race([
+  document.fonts ? document.fonts.ready : Promise.resolve(),
+  new Promise((res) => setTimeout(res, 2500)),
+]).then(() => requestAnimationFrame(frame));
