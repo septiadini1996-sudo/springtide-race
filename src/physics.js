@@ -107,7 +107,7 @@ export function createRace(track, seed = 7, options = {}) {
     lastPos: FIELD, cornerId: -1, cornerClean: true, inFlood: false,
     brakeHeld: false, brakeCounted: false,
     spray: 0, shake: 0, offroad: false,
-    marks: [], puffs: [], puffAcc: 0,
+    marks: [], puffs: [], puffAcc: 0, playerYaw: 0,
     standings: options.standings ?? DRIVERS.map((d) => ({ name: d.name, points: 0 })),
     results: null, finished: false,
   };
@@ -218,6 +218,21 @@ export function stepRace(race, input) {
     }
     race.brakeForCorner = false;
   }
+  // Drifting: steer hard at speed on a bending road and the rear steps
+  // out — the car yaws, smokes, lays curved black lines, and turns
+  // tighter for it, at a small cost in speed. On the road, in the lane.
+  const curveHere = seg.curve;
+  const speedFrac = player.speed / toUnits(player.def.topKmh);
+  const driftTarget = Math.abs(curveHere) >= 2
+    ? input.steer * Math.min(1, speedFrac * 1.4) * Math.sign(curveHere || input.steer)
+    : input.steer * Math.min(0.4, speedFrac * 0.5);
+  race.playerYaw += (driftTarget - race.playerYaw) * Math.min(1, dt * 7);
+  race.drifting = Math.abs(race.playerYaw) > 0.45 && player.speed > toUnits(85);
+  if (race.drifting) {
+    addMarks(race, player);
+    player.speed -= player.speed * 0.10 * dt;
+    if (hash01(race.time * 91.7) < 0.9) spawnPuff(race, player, true);
+  }
   // Burning heat to pass.
   race.burning = !!input.burn && race.heat > 1;
   if (race.burning) {
@@ -246,7 +261,7 @@ export function stepRace(race, input) {
   // stronger with a higher low-speed floor, the corner's push on the
   // player matches what the rivals feel (0.2, not 0.3), and the paved
   // apron counts as road before the sand takes the speed.
-  const steerAuthority = (0.9 + 0.6 * grip) * (player.speed / toUnits(120));
+  const steerAuthority = (0.9 + 0.6 * grip) * (player.speed / toUnits(120)) * (race.drifting ? 1.3 : 1);
   player.x += input.steer * dt * 3.4 * Math.min(1.4, steerAuthority + 0.55);
   player.x -= seg.curve * (player.speed / maxSpeed) * dt * 0.2 * (2 - grip);
   race.offroad = Math.abs(player.x) > 1.12;
@@ -296,6 +311,10 @@ export function stepRace(race, input) {
     const prevSpeed = r.speed;
     r.speed += Math.sign(target - r.speed) * Math.min(Math.abs(target - r.speed), 120 * dt);
     if ((prevSpeed - r.speed) / dt > 90 && r.speed > toUnits(70)) addMarks(race, r);
+    const rCurve = rseg.curve;
+    const rYawTarget = Math.abs(rCurve) >= 3 ? Math.sign(rCurve) * Math.min(0.85, Math.abs(rCurve) / 6) * Math.min(1, r.speed / toUnits(120)) : 0;
+    r.yaw = (r.yaw ?? 0) + (rYawTarget - (r.yaw ?? 0)) * Math.min(1, dt * 5);
+    if (Math.abs(r.yaw) > 0.5 && r.speed > toUnits(85)) addMarks(race, r);
     r.x += Math.sin(race.time * 0.7 + r.z * 0.001) * dt * 0.12 - rseg.curve * dt * 0.2;
     r.x = Math.max(-0.85, Math.min(0.85, r.x));
     advance(race, r, dt);

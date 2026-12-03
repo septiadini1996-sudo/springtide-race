@@ -91,6 +91,7 @@ export function stageShot(name) {
       const marksAhead = race.marks.some((mk) => { const d = (mk.seg - baseSeg + nSeg) % nSeg; return d >= 4 && d <= 38; });
       const trafficNear = race.traffic.some((t2) => ((t2.z - race.player.z) % L + L) % L < 500);
       if (race.brakeHeld && race.phase === 'race' && !race.results && race.player.lap <= 2 && race.time > 8 && race.player.speed > toUnits(120) && marksAhead && !trafficNear && heroPuffs >= 2) break;
+      if (Math.abs(race.playerYaw ?? 0) > 0.55 && race.phase === 'race' && race.player.lap <= 2 && race.time > 8 && !trafficNear && heroPuffs >= 2) break;
     }
     race.messageTime = 0;
     return { screen: 'race', race };

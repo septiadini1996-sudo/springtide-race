@@ -241,6 +241,14 @@ export function drawRace(ctx, race) {
     ctx.globalAlpha = 0.75;
     ctx.fillRect(bx, HORIZON - 24 - bh, bw, bh);
     ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(10,46,92,0.35)';
+    ctx.fillRect(bx, HORIZON - 24 - bh, bw, 3);
+    for (let wy = 0; wy < 3; wy += 1) for (let wx = 0; wx < 3; wx += 1) {
+      if (hash01(i * 131 + wy * 7 + wx) > 0.62) {
+        ctx.fillStyle = hash01(i * 57 + wy * 3 + wx) > 0.8 ? 'rgba(245,198,29,0.85)' : 'rgba(10,46,92,0.4)';
+        ctx.fillRect(bx + bw * (0.16 + wx * 0.3), HORIZON - 24 - bh + bh * (0.18 + wy * 0.28), bw * 0.13, bh * 0.13);
+      }
+    }
   }
   // Road segments: bend offsets accumulate NEAR to FAR (from the player
   // outward), then the road is painted far to near.
@@ -283,7 +291,7 @@ export function drawRace(ctx, race) {
     ctx.closePath();
     ctx.fill();
     // Asphalt.
-    ctx.fillStyle = alt ? '#6E8FB4' : '#6486AC';
+    ctx.fillStyle = alt ? '#6889AD' : '#6486AC';
     ctx.beginPath();
     ctx.moveTo(d.cxr - d.halfW, y1);
     ctx.lineTo(d.cxr + d.halfW, y1);
@@ -291,6 +299,26 @@ export function drawRace(ctx, race) {
     ctx.lineTo(next.cxr - next.halfW, y2);
     ctx.closePath();
     ctx.fill();
+    // Real-road dressing: solid edge lines, the dark polish where tyres
+    // run, and the odd patched crack.
+    ctx.fillStyle = 'rgba(243,239,226,0.8)';
+    const ew = Math.max(1, d.halfW * 0.035);
+    ctx.fillRect(d.cxr - d.halfW * 0.96, y1, ew, Math.max(1, y2 - y1));
+    ctx.fillRect(d.cxr + d.halfW * 0.96 - ew, y1, ew, Math.max(1, y2 - y1));
+    ctx.fillStyle = 'rgba(20,30,45,0.055)';
+    ctx.fillRect(d.cxr - d.halfW * 0.49, y1, d.halfW * 0.30, Math.max(1, y2 - y1));
+    ctx.fillRect(d.cxr + d.halfW * 0.19, y1, d.halfW * 0.30, Math.max(1, y2 - y1));
+    if (hash01(d.idx * 13.7) > 0.87 && d.scale > 0.1) {
+      ctx.strokeStyle = 'rgba(20,26,34,0.35)';
+      ctx.lineWidth = Math.max(1, d.scale * 2.4);
+      ctx.beginPath();
+      const kx = d.cxr - d.halfW * 0.4;
+      ctx.moveTo(kx, y1);
+      ctx.lineTo(kx + d.halfW * 0.22, y1 + (y2 - y1) * 0.4);
+      ctx.lineTo(kx + d.halfW * 0.1, y1 + (y2 - y1) * 0.75);
+      ctx.lineTo(kx + d.halfW * 0.34, y2);
+      ctx.stroke();
+    }
     // Flood water over the asphalt.
     if (isFlooded(race, d.idx, player.lap)) {
       ctx.fillStyle = 'rgba(18,140,195,0.55)';
@@ -454,9 +482,22 @@ export function drawRace(ctx, race) {
       ctx.strokeRect(d.cxr - d.halfW * 1.5 - bw, y1 - bh, bw, bh);
       ctx.fillStyle = 'rgba(10,46,92,0.30)';
       ctx.fillRect(d.cxr - d.halfW * 1.5 - bw, y1 - bh, bw, bh * 0.07);
-      ctx.fillStyle = 'rgba(18,48,92,0.45)';
+      ctx.fillStyle = 'rgba(10,46,92,0.16)';
+      ctx.fillRect(d.cxr - d.halfW * 1.5 - bw * 0.2, y1 - bh, bw * 0.2, bh);
+      ctx.fillStyle = 'rgba(20,16,12,0.16)';
+      ctx.fillRect(d.cxr - d.halfW * 1.5 - bw + bw * 0.05, y1 - bh * 0.045, bw, bh * 0.045);
+      if (hash01(d.idx * 3.3) > 0.45) {
+        ctx.fillStyle = '#8FA9C4';
+        ctx.fillRect(d.cxr - d.halfW * 1.5 - bw + bw * 0.58, y1 - bh * 1.1, bw * 0.17, bh * 0.1);
+        ctx.strokeStyle = 'rgba(10,46,92,0.4)';
+        ctx.lineWidth = Math.max(1, d.scale * 3);
+        ctx.strokeRect(d.cxr - d.halfW * 1.5 - bw + bw * 0.58, y1 - bh * 1.1, bw * 0.17, bh * 0.1);
+      }
       for (let wy = 0; wy < 3; wy += 1) for (let wx = 0; wx < 3; wx += 1) {
-        if (hash01(d.idx * 31 + wy * 7 + wx) > 0.45) ctx.fillRect(d.cxr - d.halfW * 1.5 - bw + bw * (0.14 + wx * 0.3), y1 - bh + bh * (0.14 + wy * 0.3), bw * 0.16, bh * 0.16);
+        if (hash01(d.idx * 31 + wy * 7 + wx) > 0.45) {
+          ctx.fillStyle = hash01(d.idx * 91 + wy * 3 + wx) > 0.85 ? 'rgba(245,198,29,0.9)' : 'rgba(18,48,92,0.45)';
+          ctx.fillRect(d.cxr - d.halfW * 1.5 - bw + bw * (0.14 + wx * 0.3), y1 - bh + bh * (0.14 + wy * 0.3), bw * 0.16, bh * 0.16);
+        }
       }
       // A twin block on the right bank too, its own height and windows.
       const bh2 = d.scale * 430 * (0.5 + hash01(d.idx * 77));
@@ -468,9 +509,22 @@ export function drawRace(ctx, race) {
       ctx.strokeRect(d.cxr + d.halfW * 1.5, y1 - bh2, bw2, bh2);
       ctx.fillStyle = 'rgba(10,46,92,0.30)';
       ctx.fillRect(d.cxr + d.halfW * 1.5, y1 - bh2, bw2, bh2 * 0.07);
-      ctx.fillStyle = 'rgba(18,48,92,0.45)';
+      ctx.fillStyle = 'rgba(10,46,92,0.16)';
+      ctx.fillRect(d.cxr + d.halfW * 1.5 + bw2 * 0.8, y1 - bh2, bw2 * 0.2, bh2);
+      ctx.fillStyle = 'rgba(20,16,12,0.16)';
+      ctx.fillRect(d.cxr + d.halfW * 1.5 + bw2 * 0.05, y1 - bh2 * 0.045, bw2, bh2 * 0.045);
+      if (hash01(d.idx * 4.1) > 0.5) {
+        ctx.fillStyle = '#8FA9C4';
+        ctx.fillRect(d.cxr + d.halfW * 1.5 + bw2 * 0.22, y1 - bh2 * 1.09, bw2 * 0.15, bh2 * 0.09);
+        ctx.strokeStyle = 'rgba(10,46,92,0.4)';
+        ctx.lineWidth = Math.max(1, d.scale * 3);
+        ctx.strokeRect(d.cxr + d.halfW * 1.5 + bw2 * 0.22, y1 - bh2 * 1.09, bw2 * 0.15, bh2 * 0.09);
+      }
       for (let wy = 0; wy < 3; wy += 1) for (let wx = 0; wx < 3; wx += 1) {
-        if (hash01(d.idx * 51 + wy * 11 + wx) > 0.5) ctx.fillRect(d.cxr + d.halfW * 1.5 + bw2 * (0.14 + wx * 0.3), y1 - bh2 + bh2 * (0.14 + wy * 0.3), bw2 * 0.16, bh2 * 0.16);
+        if (hash01(d.idx * 51 + wy * 11 + wx) > 0.5) {
+          ctx.fillStyle = hash01(d.idx * 77 + wy * 5 + wx) > 0.85 ? 'rgba(245,198,29,0.9)' : 'rgba(18,48,92,0.45)';
+          ctx.fillRect(d.cxr + d.halfW * 1.5 + bw2 * (0.14 + wx * 0.3), y1 - bh2 + bh2 * (0.14 + wy * 0.3), bw2 * 0.16, bh2 * 0.16);
+        }
       }
     }
   }
@@ -504,7 +558,14 @@ export function drawRace(ctx, race) {
     }
     if (w < 8) continue;
     if (e.kind === 'racer') {
+      ctx.save();
+      if (e.obj.yaw) {
+        ctx.translate(cxr, projY + 6);
+        ctx.rotate(e.obj.yaw * 0.085);
+        ctx.translate(-cxr, -(projY + 6));
+      }
       drawCarRearFlat(ctx, cxr, projY + 6, w, e.obj.def.color, false);
+      ctx.restore();
       if (w > 60) {
         ctx.font = `700 ${Math.round(w * 0.13)}px 'Barlow Condensed', sans-serif`;
         ctx.textAlign = 'center';
@@ -549,7 +610,14 @@ export function drawRace(ctx, race) {
   // Brake lights follow the pedal: lit only while the brake is held.
   const heroW = 284;
   const heroY = H - 142 + (race.shake > 0 ? (hash01(Math.floor(race.time * 40)) - 0.5) * 8 : 0);
+  ctx.save();
+  if (race.playerYaw) {
+    ctx.translate(W / 2 - player.x * 130, heroY);
+    ctx.rotate(race.playerYaw * 0.085);
+    ctx.translate(-(W / 2 - player.x * 130), -heroY);
+  }
   drawCarRearFlat(ctx, W / 2 - player.x * 130, heroY, heroW, player.def.color, race.brakeHeld);
+  ctx.restore();
   drawWind(ctx, race);
   // Rain.
   if (race.squall) {
