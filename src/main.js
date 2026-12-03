@@ -135,10 +135,12 @@ function input() {
   };
 }
 
-// Screenshot staging: ?shot=opener|baron|almanac|finish
-const shotName = new URLSearchParams(location.search).get('shot');
+// Screenshot staging: ?shot=opener|baron|almanac|finish|action
+// (&age=<seconds> advances the staged steam, for sequence strips)
+const shotParams = new URLSearchParams(location.search);
+const shotName = shotParams.get('shot');
 if (shotName) {
-  const staged = stageShot(shotName);
+  const staged = stageShot(shotName, { age: parseFloat(shotParams.get('age') ?? '0') || 0 });
   screen = staged.screen;
   race = staged.race;
   if (staged.champ) champ = { ...freshChamp(), ...staged.champ };

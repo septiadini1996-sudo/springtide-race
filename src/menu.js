@@ -329,12 +329,14 @@ export function drawAlmanac(ctx, race) {
     const pts = outlineFor(t);
     ctx.strokeStyle = PALETTE.cream;
     ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     pts.forEach(([px, py], k) => {
       const sx = x + 14 + px * 66;
       const sy = y + 14 + py * 66;
       if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
     });
+    ctx.closePath();
     ctx.stroke();
     ctx.fillStyle = PALETTE.red;
     ctx.beginPath();
@@ -370,31 +372,45 @@ export function drawAlmanac(ctx, race) {
 const outlineCache = new Map();
 function outlineFor(track) {
   if (outlineCache.has(track.id)) return outlineCache.get(track.id);
-  // Walk the sections the same way the minimap walks the road: each
-  // section turns curve × 0.13 rad in total, so the loop closes.
+  // Walk the track section by section (v3): one vertex per section
+  // boundary, each edge flown along the section's mid-heading with a
+  // length proportional to the section's real length. Every circuit's
+  // own corner sequence — its signs, sizes and spacing — shapes the
+  // polygon, so no two outlines share a silhouette.
   let heading = -Math.PI / 2;
   let px = 0;
   let py = 0;
   const raw = [[0, 0]];
-  const totalTurn = track.sections.reduce((a, s) => a + s.curve * 0.13, 0);
+  // Corner emphasis: a section's turn is weighted by its own severity,
+  // so a track with one savage corner grows a spike while an even track
+  // stays round — still the track's own data, read through a projection.
+  // (v4: the weighting steepened — v3's gentle curve left the sharp
+  // tracks reading near-circular beside the reference almanac.)
+  const weight = (s) => s.curve * (1 + 0.22 * Math.abs(s.curve));
+  const totalTurn = track.sections.reduce((a, s) => a + weight(s) * 0.13, 0);
   const factor = totalTurn > 0.3 ? (Math.PI * 2) / totalTurn : 1;
   for (const s of track.sections) {
-    const steps = Math.max(1, s.len);
-    for (let i = 0; i < steps; i += 1) {
-      heading += (s.curve * 0.13 * factor) / steps;
-      px += Math.cos(heading) * 9;
-      py += Math.sin(heading) * 9;
-      raw.push([px, py]);
-    }
+    const turn = weight(s) * 0.13 * factor;
+    heading += turn / 2;
+    px += Math.cos(heading) * s.len * 7;
+    py += Math.sin(heading) * s.len * 7;
+    heading += turn / 2;
+    raw.push([px, py]);
   }
-  const xs = raw.map((p) => p[0]);
-  const ys = raw.map((p) => p[1]);
+  // Close the loop honestly: spread the end gap back along the walk so
+  // the polygon ends where it began without bending any single corner.
+  const n = raw.length - 1;
+  const gx = raw[n][0] - raw[0][0];
+  const gy = raw[n][1] - raw[0][1];
+  const closed = raw.map(([qx, qy], i) => [qx - gx * (i / n), qy - gy * (i / n)]);
+  const xs = closed.map((p) => p[0]);
+  const ys = closed.map((p) => p[1]);
   const minX = Math.min(...xs);
   const maxX = Math.max(...xs);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
   const sc = Math.min(1 / Math.max(1, maxX - minX), 1 / Math.max(1, maxY - minY));
-  const pts = raw.map(([qx, qy]) => [(qx - minX) * sc, (qy - minY) * sc]);
+  const pts = closed.map(([qx, qy]) => [(qx - minX) * sc, (qy - minY) * sc]);
   outlineCache.set(track.id, pts);
   return pts;
 }
