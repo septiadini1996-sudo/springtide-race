@@ -233,13 +233,17 @@ export function stepRace(race, input) {
   player.speed = Math.max(0, Math.min(player.speed, maxSpeed * 1.12));
   race.gear = 1 + Math.min(5, Math.floor((player.speed / toUnits(player.def.topKmh)) * 6));
   race.stats.topKmh = Math.max(race.stats.topKmh, kmh(player.speed));
-  // Steering and the corner's push.
+  // Steering and the corner's push. Tuned for keyboard hands (Cio's
+  // playtest, 3 Dec: the car kept leaving the road): steering is
+  // stronger with a higher low-speed floor, the corner's push on the
+  // player matches what the rivals feel (0.2, not 0.3), and the paved
+  // apron counts as road before the sand takes the speed.
   const steerAuthority = (0.9 + 0.6 * grip) * (player.speed / toUnits(120));
-  player.x += input.steer * dt * 2.6 * Math.min(1.4, steerAuthority + 0.25);
-  player.x -= seg.curve * (player.speed / maxSpeed) * dt * 0.3 * (2 - grip);
-  race.offroad = Math.abs(player.x) > 1.02;
+  player.x += input.steer * dt * 3.4 * Math.min(1.4, steerAuthority + 0.55);
+  player.x -= seg.curve * (player.speed / maxSpeed) * dt * 0.2 * (2 - grip);
+  race.offroad = Math.abs(player.x) > 1.12;
   if (race.offroad) player.speed -= player.speed * 0.5 * dt;
-  player.x = Math.max(-1.25, Math.min(1.25, player.x));
+  player.x = Math.max(-1.3, Math.min(1.3, player.x));
   // Corner bookkeeping for clean corners.
   if (seg.corner) {
     if (race.cornerId !== seg.index) { race.cornerId = seg.index; race.cornerClean = true; }
