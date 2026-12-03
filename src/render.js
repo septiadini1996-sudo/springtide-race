@@ -11,107 +11,100 @@ function hash01(n) {
   return s - Math.floor(s);
 }
 
-/** A car from behind, flat but sculpted: haunches, a glasshouse with
- * pillars, a wing with endplates, a slatted rear panel over a diffuser,
- * twin exhausts, and wide wheels tucked under arches. */
+/** A car in three-quarter rear view from a high camera (Cio, 3 Dec):
+ * the rear face and one flank at once, the roof visible from above,
+ * and ALL FOUR wheels on the ground — far pair first, then the body,
+ * then the near pair. Flat, bold, outlined. */
 export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false) {
-  const h = w * 0.54;
+  const h = w * 0.56;
   const x = cx - w / 2;
   const y = baseY - h;
+  const P = (u, v) => [x + u * w, y + v * h];
+  const poly = (pts, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    pts.forEach(([u, v], i) => { const [px, py] = P(u, v); i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); });
+    ctx.closePath();
+    ctx.fill();
+  };
+  const wheel = (u, v, r, dark) => {
+    const [wx, wy] = P(u, v);
+    ctx.fillStyle = dark ? '#101215' : '#17181C';
+    ctx.beginPath();
+    ctx.ellipse(wx, wy, r * w, r * w * 1.08, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#C9CDD4';
+    ctx.beginPath();
+    ctx.arc(wx, wy, r * w * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3A3E45';
+    ctx.beginPath();
+    ctx.arc(wx, wy, r * w * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  };
   // Ground shadow.
-  ctx.fillStyle = 'rgba(20,16,12,0.32)';
+  ctx.fillStyle = 'rgba(16,24,40,0.32)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY - 1, w * 0.54, h * 0.075, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY - 1, w * 0.56, h * 0.07, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Wing: two pylons, a blade, and endplates.
-  ctx.fillStyle = '#23262B';
-  ctx.fillRect(cx - w * 0.27, y + h * 0.1, w * 0.045, h * 0.13);
-  ctx.fillRect(cx + w * 0.225, y + h * 0.1, w * 0.045, h * 0.13);
+  // The far pair of wheels, peeking out from under the body.
+  wheel(0.30, 0.90, 0.052, true);
+  wheel(0.965, 0.90, 0.058, true);
+  // The flank: nose at the left, deck rising to the rear at the right.
+  poly([[0.03, 0.86], [0.02, 0.60], [0.10, 0.50], [0.30, 0.44], [0.42, 0.22], [0.60, 0.16], [0.74, 0.20], [0.84, 0.38], [0.88, 0.44], [0.88, 0.88], [0.80, 0.94], [0.10, 0.94]], color);
+  // The rear face, a darker shade, carrying slats and the lights.
+  poly([[0.84, 0.38], [0.975, 0.30], [0.99, 0.36], [0.99, 0.86], [0.88, 0.88], [0.88, 0.44]], 'rgba(0,0,0,0.20)');
+  poly([[0.84, 0.38], [0.975, 0.30], [0.99, 0.36], [0.99, 0.86], [0.88, 0.88], [0.88, 0.44]], color);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath();
-  ctx.roundRect(cx - w * 0.47, y + h * 0.015, w * 0.94, h * 0.085, w * 0.02);
-  ctx.fill();
-  ctx.fillRect(cx - w * 0.47, y - h * 0.01, w * 0.035, h * 0.14);
-  ctx.fillRect(cx + w * 0.435, y - h * 0.01, w * 0.035, h * 0.14);
-  // Glasshouse: roof and raked pillars, narrower than the body.
-  ctx.fillStyle = '#222E39';
-  ctx.beginPath();
-  ctx.moveTo(cx - w * 0.315, y + h * 0.46);
-  ctx.lineTo(cx - w * 0.235, y + h * 0.15);
-  ctx.quadraticCurveTo(cx, y + h * 0.1, cx + w * 0.235, y + h * 0.15);
-  ctx.lineTo(cx + w * 0.315, y + h * 0.46);
+  const [rx0, ry0] = P(0.895, 0.47); const [rx1, ry1] = P(0.985, 0.42); const [rx2, ry2] = P(0.985, 0.72); const [rx3, ry3] = P(0.895, 0.74);
+  ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.lineTo(rx2, ry2); ctx.lineTo(rx3, ry3);
   ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = 'rgba(170,205,218,0.5)';
-  ctx.beginPath();
-  ctx.moveTo(cx - w * 0.2, y + h * 0.42);
-  ctx.lineTo(cx - w * 0.155, y + h * 0.2);
-  ctx.lineTo(cx + w * 0.05, y + h * 0.2);
-  ctx.lineTo(cx + w * 0.02, y + h * 0.42);
-  ctx.closePath();
-  ctx.fill();
-  // Body with haunches: shoulders curve out over the rear wheels.
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x + w * 0.02, baseY - h * 0.05);
-  ctx.lineTo(x + w * 0.005, y + h * 0.52);
-  ctx.quadraticCurveTo(x + w * 0.01, y + h * 0.38, x + w * 0.09, y + h * 0.35);
-  ctx.lineTo(cx - w * 0.315, y + h * 0.33);
-  ctx.quadraticCurveTo(cx, y + h * 0.29, cx + w * 0.315, y + h * 0.33);
-  ctx.lineTo(x + w * 0.91, y + h * 0.35);
-  ctx.quadraticCurveTo(x + w * 0.99, y + h * 0.38, x + w * 0.995, y + h * 0.52);
-  ctx.lineTo(x + w * 0.98, baseY - h * 0.05);
-  ctx.closePath();
-  ctx.fill();
-  // The reference's sharpness: a firm dark outline around the body.
-  ctx.strokeStyle = 'rgba(13,26,46,0.9)';
-  ctx.lineWidth = Math.max(1.5, w * 0.012);
-  ctx.stroke();
-  // Light on the shoulder line, shade low on the body.
-  ctx.fillStyle = 'rgba(255,255,255,0.20)';
-  ctx.fillRect(x + w * 0.03, y + h * 0.37, w * 0.94, h * 0.045);
-  ctx.fillStyle = 'rgba(0,0,0,0.13)';
-  ctx.fillRect(x + w * 0.02, baseY - h * 0.3, w * 0.96, h * 0.1);
-  // The slatted rear panel — this car's signature — on a dark inset.
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.roundRect(cx - w * 0.33, y + h * 0.47, w * 0.66, h * 0.31, w * 0.02);
   ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  for (let i = 0; i < 3; i += 1) ctx.fillRect(cx - w * 0.29, y + h * (0.51 + i * 0.1), w * 0.58, h * 0.05);
-  // Taillights: dim red at gas, bright and glowing under braking.
-  ctx.fillStyle = brake ? '#FF6A55' : '#9E2A20';
-  if (brake) {
-    ctx.shadowColor = '#FF5A4A';
-    ctx.shadowBlur = w * 0.05;
+  for (let i = 0; i < 3; i += 1) {
+    const [sx0, sy0] = P(0.905, 0.51 + i * 0.075); const [sx1, sy1] = P(0.978, 0.465 + i * 0.075);
+    ctx.fillRect(sx0, sy0, sx1 - sx0, h * 0.035);
   }
-  ctx.fillRect(x + w * 0.045, y + h * 0.47, w * 0.15, h * 0.085);
-  ctx.fillRect(x + w * 0.805, y + h * 0.47, w * 0.15, h * 0.085);
+  // Taillight on the rear face: dim at gas, glowing under braking.
+  ctx.fillStyle = brake ? '#FF6A55' : '#9E2A20';
+  if (brake) { ctx.shadowColor = '#FF5A4A'; ctx.shadowBlur = w * 0.05; }
+  const [tx0, ty0] = P(0.885, 0.40);
+  ctx.fillRect(tx0, ty0, w * 0.095, h * 0.07);
   ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(x + w * 0.045, y + h * 0.47, w * 0.15, h * 0.03);
-  ctx.fillRect(x + w * 0.805, y + h * 0.47, w * 0.15, h * 0.03);
-  // Diffuser with fins and twin exhausts.
-  ctx.fillStyle = '#1D1F23';
-  ctx.fillRect(x + w * 0.14, baseY - h * 0.13, w * 0.72, h * 0.09);
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  for (let i = 0; i < 5; i += 1) ctx.fillRect(x + w * (0.24 + i * 0.13), baseY - h * 0.13, w * 0.016, h * 0.09);
-  ctx.fillStyle = '#3A3E45';
+  // The roof, seen from the high camera, and the glass under it.
+  poly([[0.42, 0.22], [0.52, 0.10], [0.78, 0.12], [0.74, 0.20], [0.60, 0.16]], 'rgba(255,255,255,0.20)');
+  poly([[0.42, 0.22], [0.52, 0.10], [0.78, 0.12], [0.74, 0.20], [0.60, 0.16]], color);
+  poly([[0.46, 0.40], [0.50, 0.24], [0.62, 0.20], [0.72, 0.24], [0.76, 0.42], [0.64, 0.46], [0.52, 0.44]], 'rgba(178,214,224,0.95)');
+  // Wing across the rear: two pylons, a blade, an endplate.
+  ctx.fillStyle = '#20242C';
+  const [wp0, wp1] = P(0.80, 0.30); const [wp2, wp3] = P(0.97, 0.22);
+  ctx.fillRect(wp0, wp1, w * 0.03, h * 0.10);
+  ctx.fillRect(wp2, wp3, w * 0.03, h * 0.10);
   ctx.beginPath();
-  ctx.roundRect(cx - w * 0.2, baseY - h * 0.115, w * 0.11, h * 0.055, w * 0.02);
-  ctx.roundRect(cx + w * 0.09, baseY - h * 0.115, w * 0.11, h * 0.055, w * 0.02);
+  const [wb0, wb1] = P(0.76, 0.16); const [wb2, wb3] = P(1.0, 0.08);
+  ctx.moveTo(wb0, wb1); ctx.lineTo(wb2, wb3); ctx.lineTo(wb2, wb3 + h * 0.075); ctx.lineTo(wb0, wb1 + h * 0.075);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#101215';
-  ctx.fillRect(cx - w * 0.17, baseY - h * 0.1, w * 0.05, h * 0.028);
-  ctx.fillRect(cx + w * 0.12, baseY - h * 0.1, w * 0.05, h * 0.028);
-  // Wheels, wide, with a body-colour arch lip above each.
-  ctx.fillStyle = '#141518';
+  // Shoulder light, door line, side skirt on the flank.
+  ctx.fillStyle = 'rgba(255,255,255,0.20)';
+  ctx.fillRect(x + w * 0.05, y + h * 0.47, w * 0.78, h * 0.045);
+  ctx.fillStyle = 'rgba(0,0,0,0.20)';
+  ctx.fillRect(x + w * 0.06, y + h * 0.80, w * 0.80, h * 0.09);
+  ctx.fillRect(x + w * 0.47, y + h * 0.46, w * 0.012, h * 0.36);
+  // Headlight hint at the nose.
+  ctx.fillStyle = '#F5E9B8';
+  const [hx, hy] = P(0.025, 0.58);
+  ctx.fillRect(hx, hy, w * 0.03, h * 0.09);
+  // The near pair of wheels, in their arches.
+  wheel(0.17, 0.88, 0.082, false);
+  wheel(0.80, 0.88, 0.088, false);
+  // A firm outline around flank and rear face — the sharpness.
+  ctx.strokeStyle = 'rgba(13,26,46,0.9)';
+  ctx.lineWidth = Math.max(1.5, w * 0.011);
   ctx.beginPath();
-  ctx.roundRect(x + w * 0.015, baseY - h * 0.21, w * 0.125, h * 0.21, w * 0.03);
-  ctx.roundRect(x + w * 0.86, baseY - h * 0.21, w * 0.125, h * 0.21, w * 0.03);
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.fillRect(x + w * 0.015, baseY - h * 0.225, w * 0.125, h * 0.028);
-  ctx.fillRect(x + w * 0.86, baseY - h * 0.225, w * 0.125, h * 0.028);
+  [[0.03, 0.86], [0.02, 0.60], [0.10, 0.50], [0.30, 0.44], [0.42, 0.22], [0.60, 0.16], [0.74, 0.20], [0.84, 0.38], [0.975, 0.30], [0.99, 0.36], [0.99, 0.86], [0.88, 0.88]].forEach(([u, v], i) => { const [px, py] = P(u, v); i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); });
+  ctx.stroke();
 }
 
 function drawTrafficRear(ctx, cx, baseY, w, kind, seedN) {
@@ -314,7 +307,7 @@ export function drawRace(ctx, race) {
   // The hero car, seen from a camera a little higher and farther back.
   // Brake lights follow the pedal: lit only while the brake is held.
   const heroW = 336;
-  const heroY = H - 104 + (race.shake > 0 ? (hash01(Math.floor(race.time * 40)) - 0.5) * 8 : 0);
+  const heroY = H - 118 + (race.shake > 0 ? (hash01(Math.floor(race.time * 40)) - 0.5) * 8 : 0);
   drawCarRearFlat(ctx, W / 2 - player.x * 130, heroY, heroW, player.def.color, race.brakeHeld);
   drawWind(ctx, race);
   // Rain.
