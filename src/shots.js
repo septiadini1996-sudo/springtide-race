@@ -68,6 +68,33 @@ function arrange(race, ahead) {
 }
 
 export function stageShot(name) {
+  if (name === 'action') {
+    // A real driven moment: the bot brakes hard into a corner (laying the
+    // black lines), banks the heat, then burns out of it trailing smoke.
+    const race = createRace(TRACKS[0], 7, { raceIndex: 1 });
+    race.phase = 'race';
+    let guard = 0;
+    let lastBrakeStep = -1e9;
+    while (guard < 90000) {
+      stepRace(race, botInput(race));
+      guard += 1;
+      if (race.brakeHeld) lastBrakeStep = guard;
+      const heroPuffs = race.puffs.filter((p) => p.hero).length;
+      // The photogenic instant: braking NOW, hard, with a rival braking
+      // ahead laying the same black lines — clear road, no traffic wall,
+      // past the intro card, smoke already trailing.
+      const L = race.road.totalLength;
+      const nSeg = race.road.segments.length;
+      const baseSeg = Math.floor(race.player.z / SEG_LEN) % nSeg;
+      // Black lines already on the road in the braking zone ahead (laid by
+      // the field on this lap or the one before) — that is the shot.
+      const marksAhead = race.marks.some((mk) => { const d = (mk.seg - baseSeg + nSeg) % nSeg; return d >= 4 && d <= 38; });
+      const trafficNear = race.traffic.some((t2) => ((t2.z - race.player.z) % L + L) % L < 500);
+      if (race.brakeHeld && race.phase === 'race' && !race.results && race.player.lap <= 2 && race.time > 8 && race.player.speed > toUnits(120) && marksAhead && !trafficNear && heroPuffs >= 2) break;
+    }
+    race.messageTime = 0;
+    return { screen: 'race', race };
+  }
   if (name === 'almanac') {
     const race = createRace(TRACKS[0], 7, { raceIndex: 0 });
     return { screen: 'almanac', race };
@@ -128,13 +155,13 @@ export function stageShot(name) {
   race.messageTime = 999;
   race.brakeHeld = true; // the staged moment is a brake: lights lit
   // The next rival ahead is Vesna Orlo; make sure she appears exactly once.
-  const vesna = race.racers[1];
+  const nearest = race.racers[1];
   const present = new Set(race.racers.map((r) => r.driver));
   const spare = ['WREN HALVORSEN', 'OSKAR LINDQVIST', 'MAREN VOSS'].find((nm) => !present.has(nm)) ?? 'WREN HALVORSEN';
-  race.racers.forEach((r) => { if (!r.isPlayer && r !== vesna && r.driver === 'SASKIA RENN') r.driver = spare; });
-  vesna.driver = 'SASKIA RENN';
-  vesna.tactic = 'BRAKES AT THE LAST MARKER';
-  vesna.counter = 'LET HER RUN DEEP, CROSS BACK UNDER';
-  race.nearest = { racer: vesna, gapSec: 0.8 };
+  race.racers.forEach((r) => { if (!r.isPlayer && r !== nearest && r.driver === 'SASKIA RENN') r.driver = spare; });
+  nearest.driver = 'SASKIA RENN';
+  nearest.tactic = 'BRAKES AT THE LAST MARKER';
+  nearest.counter = 'LET HER RUN DEEP, CROSS BACK UNDER';
+  race.nearest = { racer: nearest, gapSec: 0.8 };
   return { screen: 'race', race };
 }

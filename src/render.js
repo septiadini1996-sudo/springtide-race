@@ -142,19 +142,41 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false) {
 function drawTrafficRear(ctx, cx, baseY, w, kind, seedN) {
   const tones = ['#D7E2EA', '#9DB8D2', '#F2D98C', '#B9D2B0'];
   const color = tones[Math.floor(hash01(seedN) * tones.length)];
-  const h = w * (kind === 'truck' ? 0.95 : kind === 'van' ? 0.8 : 0.55);
+  const h = w * (kind === 'truck' ? 0.74 : kind === 'van' ? 0.62 : 0.46);
   const x = cx - w / 2;
   const y = baseY - h;
   ctx.fillStyle = 'rgba(20,16,12,0.25)';
   ctx.beginPath();
   ctx.ellipse(cx, baseY - 1, w * 0.52, h * 0.06, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Body with a firm outline, a lit roof edge and a shaded lower band.
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h * 0.94, w * 0.04);
   ctx.fill();
-  ctx.fillStyle = 'rgba(14,40,70,0.55)';
-  ctx.fillRect(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.3);
+  ctx.strokeStyle = 'rgba(13,26,46,0.75)';
+  ctx.lineWidth = Math.max(1.2, w * 0.014);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.30)';
+  ctx.fillRect(x + w * 0.03, y + h * 0.03, w * 0.94, h * 0.05);
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.fillRect(x + w * 0.02, y + h * 0.68, w * 0.96, h * 0.26);
+  // Two rear windows with a centre pillar and dark frames.
+  ctx.fillStyle = 'rgba(14,40,70,0.62)';
+  ctx.fillRect(x + w * 0.10, y + h * 0.13, w * 0.36, h * 0.30);
+  ctx.fillRect(x + w * 0.54, y + h * 0.13, w * 0.36, h * 0.30);
+  ctx.strokeStyle = 'rgba(13,26,46,0.5)';
+  ctx.lineWidth = Math.max(1, w * 0.008);
+  ctx.strokeRect(x + w * 0.10, y + h * 0.13, w * 0.36, h * 0.30);
+  ctx.strokeRect(x + w * 0.54, y + h * 0.13, w * 0.36, h * 0.30);
+  // Panel seam, number plate, bumper, lights, wheels.
+  ctx.fillStyle = 'rgba(13,26,46,0.35)';
+  ctx.fillRect(x + w * 0.06, y + h * 0.52, w * 0.88, Math.max(1, h * 0.02));
+  ctx.fillStyle = '#FFF3D6';
+  ctx.fillRect(x + w * 0.40, y + h * 0.58, w * 0.20, h * 0.10);
+  ctx.strokeRect(x + w * 0.40, y + h * 0.58, w * 0.20, h * 0.10);
+  ctx.fillStyle = '#2A2E33';
+  ctx.fillRect(x + w * 0.02, y + h * 0.86, w * 0.96, h * 0.08);
   ctx.fillStyle = '#D8402E';
   ctx.fillRect(x + w * 0.05, y + h * 0.72, w * 0.12, h * 0.08);
   ctx.fillRect(x + w * 0.83, y + h * 0.72, w * 0.12, h * 0.08);
@@ -169,6 +191,11 @@ export function drawRace(ctx, race) {
   const player = race.player;
   const segs = race.road.segments;
   const n = segs.length;
+  const marksBySeg = new Map();
+  for (const m of race.marks ?? []) {
+    if (!marksBySeg.has(m.seg)) marksBySeg.set(m.seg, []);
+    marksBySeg.get(m.seg).push(m.x);
+  }
   const baseIdx = Math.floor(player.z / SEG_LEN);
   const baseOff = (player.z % SEG_LEN) / SEG_LEN;
   // Sky.
@@ -181,6 +208,18 @@ export function drawRace(ctx, race) {
     sky.addColorStop(0, '#2E8FE8');
     sky.addColorStop(0.6, '#6FC3F2');
     sky.addColorStop(1, '#D9F2FB');
+  }
+  // Clouds: soft clusters drifting slowly with the sea wind.
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  for (let k = 0; k < 5; k += 1) {
+    const cx = ((hash01(k * 17.3) * (W + 360) - race.time * (6 + k * 2)) % (W + 360) + W + 360) % (W + 360) - 180;
+    const cy = 34 + hash01(k * 29.7) * 120;
+    const cw = 90 + hash01(k * 7.9) * 130;
+    for (let b = 0; b < 4; b += 1) {
+      ctx.beginPath();
+      ctx.ellipse(cx + (b - 1.5) * cw * 0.24, cy + (b % 2) * 7, cw * (0.30 - Math.abs(b - 1.5) * 0.06), cw * 0.13, 0, 0, 7);
+      ctx.fill();
+    }
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, HORIZON + 40);
@@ -263,6 +302,22 @@ export function drawRace(ctx, race) {
       ctx.closePath();
       ctx.fill();
     }
+    // Tyre marks laid by hard braking (the player's and the field's).
+    const segMarks = marksBySeg.get(d.idx);
+    if (segMarks) {
+      ctx.fillStyle = 'rgba(22,20,18,0.34)';
+      const mw = Math.max(1.5, d.halfW * 0.085);
+      for (const mx of segMarks) {
+        ctx.fillRect(d.cxr + mx * d.halfW * 0.92 - mw / 2, y1 - 0.5, mw, Math.max(1, y2 - y1) + 1);
+      }
+    }
+    // Red-white kerbs bite the edges wherever the road really bends.
+    if (Math.abs(d.seg.curve) >= 3) {
+      ctx.fillStyle = d.idx % 2 === 0 ? '#D8402E' : '#F3EFE2';
+      const kw = Math.max(1.5, d.halfW * 0.07);
+      ctx.fillRect(d.cxr - d.halfW, y1, kw, Math.max(1, y2 - y1));
+      ctx.fillRect(d.cxr + d.halfW - kw, y1, kw, Math.max(1, y2 - y1));
+    }
     // Centre dashes.
     if (d.idx % 2 === 0) {
       ctx.fillStyle = '#F3EFE2';
@@ -313,12 +368,92 @@ export function drawRace(ctx, race) {
       ctx.textAlign = 'center';
       ctx.fillText('50', sx, y1 - sh + d.scale * 9);
     }
+    // Chevron boards on the outside of the hard corners, warning yellow.
+    if (Math.abs(d.seg.curve) >= 3 && d.idx % 8 === 3 && d.scale > 0.06 && d.scale < 0.5) {
+      const side = d.seg.curve > 0 ? -1 : 1; // outside of the bend
+      const bx = d.cxr + side * d.halfW * 1.45;
+      const bh = d.scale * 150;
+      const bw = d.scale * 300;
+      ctx.fillStyle = '#14335F';
+      ctx.fillRect(bx - 2, y1 - bh * 0.55, 4, bh * 0.55);
+      ctx.fillStyle = '#F5C61D';
+      ctx.fillRect(bx - bw / 2, y1 - bh, bw, bh * 0.52);
+      ctx.strokeStyle = '#14335F';
+      ctx.lineWidth = Math.max(1.5, d.scale * 6);
+      ctx.strokeRect(bx - bw / 2, y1 - bh, bw, bh * 0.52);
+      ctx.fillStyle = '#14335F';
+      const dir = d.seg.curve > 0 ? 1 : -1;
+      for (let cix = 0; cix < 2; cix += 1) {
+        const ccx = bx + (cix - 0.5) * bw * 0.42;
+        const ccy = y1 - bh * 0.74;
+        const cs = bw * 0.13;
+        ctx.beginPath();
+        ctx.moveTo(ccx - dir * cs * 0.4, ccy - cs * 0.55);
+        ctx.lineTo(ccx + dir * cs * 0.55, ccy);
+        ctx.lineTo(ccx - dir * cs * 0.4, ccy + cs * 0.55);
+        ctx.lineTo(ccx - dir * cs * 0.05, ccy);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    // The start gantry: two posts and the banner over the line.
+    if (d.idx === 2 && d.scale > 0.05 && d.scale < 0.5) {
+      const gh = d.scale * 430;
+      ctx.fillStyle = '#14335F';
+      ctx.fillRect(d.cxr - d.halfW * 1.3, y1 - gh, Math.max(2, d.scale * 9), gh);
+      ctx.fillRect(d.cxr + d.halfW * 1.3, y1 - gh, Math.max(2, d.scale * 9), gh);
+      ctx.fillStyle = '#0A2E5C';
+      ctx.fillRect(d.cxr - d.halfW * 1.3, y1 - gh, d.halfW * 2.6, d.scale * 92);
+      if (d.scale > 0.16) {
+        ctx.fillStyle = '#F5C61D';
+        ctx.font = `700 ${Math.round(d.scale * 58)}px 'Barlow Condensed', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('T I D E B R E A K', d.cxr, y1 - gh + d.scale * 62);
+      }
+    }
+    // A lighthouse on its rock, out in the right-hand sea.
+    if (d.idx % 113 === 55 && d.scale > 0.05 && d.scale < 0.45) {
+      const lx = d.cxr + d.halfW * 2.7;
+      const lh = d.scale * 460;
+      const lw = d.scale * 120;
+      ctx.fillStyle = '#7A6A52';
+      ctx.beginPath();
+      ctx.moveTo(lx - lw * 1.3, y1); ctx.lineTo(lx - lw * 0.5, y1 - lh * 0.16);
+      ctx.lineTo(lx + lw * 0.5, y1 - lh * 0.16); ctx.lineTo(lx + lw * 1.3, y1);
+      ctx.closePath(); ctx.fill();
+      for (let band = 0; band < 4; band += 1) {
+        ctx.fillStyle = band % 2 === 0 ? '#F3EFE2' : '#D8402E';
+        const bw2 = lw * (1 - band * 0.13);
+        ctx.fillRect(lx - bw2 / 2, y1 - lh * (0.16 + band * 0.19), bw2, lh * 0.19);
+      }
+      ctx.fillStyle = '#14335F';
+      ctx.fillRect(lx - lw * 0.3, y1 - lh * 0.98, lw * 0.6, lh * 0.1);
+      ctx.fillStyle = '#F5C61D';
+      ctx.beginPath(); ctx.arc(lx, y1 - lh * 0.93, Math.max(1.5, d.scale * 11), 0, 7); ctx.fill();
+    }
+    // Buoys bobbing in the right-hand water.
+    if (d.idx % 23 === 11 && d.scale > 0.06) {
+      const bx = d.cxr + d.halfW * 1.95;
+      const bob = Math.sin(race.time * 2 + d.idx) * d.scale * 9;
+      const bs = d.scale * 46;
+      ctx.fillStyle = '#D8402E';
+      ctx.beginPath();
+      ctx.moveTo(bx - bs / 2, y1 + bob); ctx.lineTo(bx + bs / 2, y1 + bob);
+      ctx.lineTo(bx + bs * 0.22, y1 - bs * 0.7 + bob); ctx.lineTo(bx - bs * 0.22, y1 - bs * 0.7 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#F3EFE2';
+      ctx.fillRect(bx - bs * 0.36, y1 - bs * 0.38 + bob, bs * 0.72, bs * 0.2);
+    }
     // Side buildings on mid-distance segments, kept clear of the road.
     if (d.idx % 9 === 0 && d.scale > 0.06 && d.scale < 0.42) {
       const bh = d.scale * 430 * (0.5 + hash01(d.idx));
       const bw = d.scale * 470;
       ctx.fillStyle = ['#B9CFE6', '#A5C2E0', '#CBDCEF'][d.idx % 3];
       ctx.fillRect(d.cxr - d.halfW * 1.5 - bw, y1 - bh, bw, bh);
+      ctx.strokeStyle = 'rgba(10,46,92,0.45)';
+      ctx.lineWidth = Math.max(1, d.scale * 4);
+      ctx.strokeRect(d.cxr - d.halfW * 1.5 - bw, y1 - bh, bw, bh);
+      ctx.fillStyle = 'rgba(10,46,92,0.30)';
+      ctx.fillRect(d.cxr - d.halfW * 1.5 - bw, y1 - bh, bw, bh * 0.07);
       ctx.fillStyle = 'rgba(18,48,92,0.45)';
       for (let wy = 0; wy < 3; wy += 1) for (let wx = 0; wx < 3; wx += 1) {
         if (hash01(d.idx * 31 + wy * 7 + wx) > 0.45) ctx.fillRect(d.cxr - d.halfW * 1.5 - bw + bw * (0.14 + wx * 0.3), y1 - bh + bh * (0.14 + wy * 0.3), bw * 0.16, bh * 0.16);
@@ -328,6 +463,11 @@ export function drawRace(ctx, race) {
       const bw2 = d.scale * 430;
       ctx.fillStyle = ['#A5C2E0', '#CBDCEF', '#B9CFE6'][d.idx % 3];
       ctx.fillRect(d.cxr + d.halfW * 1.5, y1 - bh2, bw2, bh2);
+      ctx.strokeStyle = 'rgba(10,46,92,0.45)';
+      ctx.lineWidth = Math.max(1, d.scale * 4);
+      ctx.strokeRect(d.cxr + d.halfW * 1.5, y1 - bh2, bw2, bh2);
+      ctx.fillStyle = 'rgba(10,46,92,0.30)';
+      ctx.fillRect(d.cxr + d.halfW * 1.5, y1 - bh2, bw2, bh2 * 0.07);
       ctx.fillStyle = 'rgba(18,48,92,0.45)';
       for (let wy = 0; wy < 3; wy += 1) for (let wx = 0; wx < 3; wx += 1) {
         if (hash01(d.idx * 51 + wy * 11 + wx) > 0.5) ctx.fillRect(d.cxr + d.halfW * 1.5 + bw2 * (0.14 + wx * 0.3), y1 - bh2 + bh2 * (0.14 + wy * 0.3), bw2 * 0.16, bh2 * 0.16);
@@ -341,6 +481,7 @@ export function drawRace(ctx, race) {
     entities.push({ kind: 'racer', obj: r, dz: relDist(race, r.z) });
   }
   for (const t of race.traffic) entities.push({ kind: 'traffic', obj: t, dz: relDist(race, t.z) });
+  for (const p of race.puffs ?? []) if (!p.hero) entities.push({ kind: 'puff', obj: p, dz: relDist(race, p.z) });
   entities.sort((a, b) => b.dz - a.dz);
   for (const e of entities) {
     if (e.dz < 200 || e.dz > SEG_LEN * 40) continue;
@@ -349,6 +490,18 @@ export function drawRace(ctx, race) {
     const halfW = pr.halfW;
     const cxr = W / 2 + (e.obj.x - player.x) * halfW * 0.92 + curveShift(race, e.dz);
     const w = halfW * 0.52;
+    if (e.kind === 'puff') {
+      const o = e.obj;
+      const fade = 1 - o.age / o.life;
+      const rad = halfW * (0.10 + o.age * 0.38);
+      ctx.fillStyle = o.burn ? `rgba(249,140,40,${0.30 * fade})` : `rgba(238,240,238,${0.30 * fade})`;
+      for (let k = 0; k < 3; k += 1) {
+        ctx.beginPath();
+        ctx.arc(cxr + (hash01(o.seed + k * 3.3) - 0.5) * rad * 1.1, projY - rad * (0.4 + k * 0.35), rad * (0.75 - k * 0.16), 0, 7);
+        ctx.fill();
+      }
+      continue;
+    }
     if (w < 8) continue;
     if (e.kind === 'racer') {
       drawCarRearFlat(ctx, cxr, projY + 6, w, e.obj.def.color, false);
@@ -375,6 +528,20 @@ export function drawRace(ctx, race) {
       const py = H - 60 - hash01(i * 7 + Math.floor(race.time * 9)) * 130;
       ctx.beginPath();
       ctx.arc(px, py, 8 + hash01(i) * 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // The hero's own exhaust smoke, trailing behind and below the car.
+  for (const p of race.puffs ?? []) {
+    if (!p.hero) continue;
+    const fade = 1 - p.age / p.life;
+    const rad = 12 + p.age * 62; // heroW is 284 by the time the car draws
+    const px = W / 2 - player.x * 130 + (p.x - player.x) * 130 + p.age * 30;
+    const py = (H - 142) - 4 + p.age * 44; // heroY, declared just below
+    ctx.fillStyle = p.burn ? `rgba(249,140,40,${0.40 * fade})` : `rgba(238,240,238,${0.38 * fade})`;
+    for (let k = 0; k < 3; k += 1) {
+      ctx.beginPath();
+      ctx.arc(px + (hash01(p.seed + k * 5.1) - 0.5) * rad, py - k * rad * 0.4, rad * (0.8 - k * 0.18), 0, 7);
       ctx.fill();
     }
   }

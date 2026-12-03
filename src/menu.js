@@ -174,6 +174,58 @@ export function drawMenu(ctx, champ, sel) {
 }
 
 /** THE GARAGE: the twenty-four parts by slot, the earned ones lit. */
+/** A small drawn picture per part slot: tyre, brake disc, intake, fin. */
+function drawPartIcon(ctx, slot, cx, cy, s, lit) {
+  const ink = lit ? '#0A2E5C' : '#5E7A99';
+  const metal = lit ? '#C8D6E4' : '#9FB2C4';
+  const accent = lit ? '#F5C61D' : '#7E97AE';
+  ctx.lineWidth = Math.max(1.5, s * 0.14);
+  if (slot === 0) {
+    ctx.fillStyle = '#22303E';
+    ctx.beginPath(); ctx.arc(cx, cy, s, 0, 7); ctx.fill();
+    ctx.fillStyle = metal;
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.48, 0, 7); ctx.fill();
+    ctx.strokeStyle = ink;
+    for (let k = 0; k < 5; k += 1) {
+      const a = (k / 5) * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * s * 0.44, cy + Math.sin(a) * s * 0.44); ctx.stroke();
+    }
+  } else if (slot === 1) {
+    ctx.fillStyle = metal;
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.92, 0, 7); ctx.fill();
+    ctx.fillStyle = ink;
+    for (let k = 0; k < 6; k += 1) {
+      const a = (k / 6) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * s * 0.58, cy + Math.sin(a) * s * 0.58, s * 0.13, 0, 7); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.fillRect(cx + s * 0.42, cy - s * 0.62, s * 0.52, s * 0.72);
+  } else if (slot === 2) {
+    ctx.fillStyle = metal;
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy + s * 0.55); ctx.lineTo(cx - s * 0.55, cy - s * 0.55);
+    ctx.lineTo(cx + s * 0.75, cy - s * 0.55); ctx.lineTo(cx + s, cy + s * 0.55);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#12293F';
+    ctx.fillRect(cx - s * 0.42, cy - s * 0.34, s * 1.02, s * 0.5);
+    ctx.fillStyle = accent;
+    ctx.fillRect(cx - s * 0.42, cy - s * 0.34, s * 1.02, s * 0.14);
+  } else {
+    ctx.fillStyle = metal;
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy + s * 0.5); ctx.lineTo(cx + s, cy - s * 0.25);
+    ctx.lineTo(cx + s, cy + s * 0.05); ctx.lineTo(cx - s, cy + s * 0.72);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 0.55, cy - s * 0.62); ctx.lineTo(cx + s, cy - s * 0.25);
+    ctx.lineTo(cx + s, cy + s * 0.05); ctx.lineTo(cx + s * 0.55, cy - s * 0.3);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
 export function drawGarage(ctx, champ) {
   paperBg(ctx);
   text(ctx, 'THE GARAGE', 40, 88, 64, PALETTE.navy);
@@ -189,10 +241,12 @@ export function drawGarage(ctx, champ) {
       const y = 248 + k * 62;
       ctx.fillStyle = owned ? '#015590' : 'rgba(1,85,144,0.25)';
       ctx.fillRect(x, y - 30, 285, 44);
-      text(ctx, part, x + 14, y, 19, owned ? PALETTE.cream : PALETTE.ink);
+      drawPartIcon(ctx, si, x + 26, y - 8, 15, owned);
+      text(ctx, part, x + 50, y, 19, owned ? PALETTE.cream : PALETTE.ink);
       if (owned) text(ctx, '●', x + 262, y, 16, PALETTE.gold, FONT, 'center');
     }
   });
+  drawCarSideFlat(ctx, 930, 118, 290, '#F97A1E', 0);
   text(ctx, 'Win parts by racing: one new part joins the garage after every championship race.', 44, 660, 19, PALETTE.ink, FONT_BODY);
   text(ctx, 'ESC — BACK TO MENU', 44, 716, 20, PALETTE.teal, FONT_BODY);
 }
