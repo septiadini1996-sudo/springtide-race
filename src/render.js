@@ -22,6 +22,51 @@ function shade(hex, f) {
   return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
 }
 
+/** Rich paint tone (v12): like shade(), but the lightening runs
+ * through HSL — lightness rises while SATURATION is held (and
+ * slightly boosted), so a lit panel stays the car's own vivid hue
+ * instead of washing toward white. shade()'s white-ward mix was
+ * the chalk in the v11 hero: #F97A1E lightened 0.35 landed at a
+ * pale peach (251,169,109); through HSL it lands at a saturated
+ * amber in the same family. Shadows multiply down as before, with
+ * a touch of extra saturation pooled in them. */
+function richTone(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  let l = (mx + mn) / 2;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (mx === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  if (f >= 0) {
+    l += (1 - l) * f * 0.82;
+    s = Math.min(1, s * (1 + 0.30 * f));
+  } else {
+    l *= 1 + f;
+    s = Math.min(1, s * (1 - 0.35 * f));
+  }
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+  const m = l - c / 2;
+  let rr = 0; let gg = 0; let bb = 0;
+  if (h < 1 / 6) { rr = c; gg = x; }
+  else if (h < 2 / 6) { rr = x; gg = c; }
+  else if (h < 3 / 6) { gg = c; bb = x; }
+  else if (h < 4 / 6) { gg = x; bb = c; }
+  else if (h < 5 / 6) { rr = x; bb = c; }
+  else { rr = c; bb = x; }
+  return `rgb(${Math.round((rr + m) * 255)},${Math.round((gg + m) * 255)},${Math.round((bb + m) * 255)})`;
+}
+
 /** The road's tone at one segment (v10, Cio's silk order): two
  * slow waves and a whisper of hash, interpolated between two close
  * blues of the locked road family (#6486AC). Adjacent strips never
@@ -481,7 +526,9 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
   const { X, Y } = g;
   const h = g.h;
   const detail = w >= 110 ? 2 : w >= 48 ? 1 : 0;
-  const tone = (f) => shade(color, f);
+  // v12: the paint tones run through richTone — lit panels keep
+  // their saturation instead of chalking toward white.
+  const tone = (f) => richTone(color, f);
 
   // -- Contact (v11 grounding): first a compact contact patch
   // pressed under the tyre line — sized to the wheel track, its
@@ -573,8 +620,8 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
   bg.addColorStop(0, tone(0.35));
   bg.addColorStop(0.30, tone(0.12));
   bg.addColorStop(0.56, color);
-  bg.addColorStop(0.80, tone(-0.18));
-  bg.addColorStop(1, tone(-0.40));
+  bg.addColorStop(0.80, tone(-0.24));
+  bg.addColorStop(1, tone(-0.48));
   bodyPath();
   ctx.fillStyle = bg;
   ctx.fill();
@@ -634,7 +681,7 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
     ctx.rotate(-0.055);
     ctx.scale(1, 0.13);
     const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.42);
-    sg.addColorStop(0, `rgba(255,255,255,${detail === 2 ? 0.42 : 0.25})`);
+    sg.addColorStop(0, `rgba(255,255,255,${detail === 2 ? 0.52 : 0.30})`);
     sg.addColorStop(0.55, 'rgba(255,255,255,0.10)');
     sg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sg;
@@ -643,10 +690,29 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
     ctx.fill();
     ctx.restore();
   }
+  // Panel sweep (v12): a second, wider clearcoat reflection laid
+  // across the rear panel and both haunches at light height — the
+  // long lacquered sheen the reference's rear wears, distinct from
+  // the deck streak above it. Soft-edged, warm-white, strongest at
+  // the haunch crowns and dying at the panel's centre seam.
+  if (detail >= 1) {
+    ctx.save();
+    ctx.translate(cx, g.y0 + h * 0.575);
+    ctx.scale(1, 0.16);
+    const pg2 = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.52);
+    pg2.addColorStop(0, `rgba(255,244,224,${detail === 2 ? 0.20 : 0.12})`);
+    pg2.addColorStop(0.55, `rgba(255,244,224,${detail === 2 ? 0.10 : 0.06})`);
+    pg2.addColorStop(1, 'rgba(255,244,224,0)');
+    ctx.fillStyle = pg2;
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   // Lower shadow deepening toward the road.
   const low = ctx.createLinearGradient(0, g.y0 + h * 0.68, 0, baseY);
   low.addColorStop(0, 'rgba(8,10,14,0)');
-  low.addColorStop(1, 'rgba(8,10,14,0.26)');
+  low.addColorStop(1, 'rgba(8,10,14,0.33)');
   ctx.fillStyle = low;
   ctx.fillRect(cx - w / 2, g.y0 + h * 0.68, w, h * 0.32);
   ctx.restore();
@@ -896,65 +962,69 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
     ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
   };
   if (model.lights === 'TW') {
+    // TWO BOLD LAMP BLOCKS (v12): the reference's rear is read by
+    // its two big glowing blocks — solid red masses ≈29% of body
+    // width each, segmentation suggested by TONE inside the block,
+    // never by separated dots. (The v8–v11 chamber split, three
+    // small lenses per side behind black divider bars, read at
+    // judging size as a row of little lamps — the exact read Cio
+    // rejected.) One block per side: a thin dark housing rim, a
+    // solid gradient fill, one wide hot core, two soft tonal seams,
+    // and a lens streak across the top.
     drawPanel(-0.355, 0.365);
-    const clY = Y(0.522);
-    const clH = h * 0.095;
+    const clY = Y(0.510);
+    const clH = h * 0.118;
     ctx.fillStyle = brake ? '#C33A24' : '#7E2115';
-    ctx.fillRect(X(-0.34), clY + clH * 0.44, w * 0.685, Math.max(1, h * 0.014));
+    ctx.fillRect(X(-0.34), clY + clH * 0.5, w * 0.685, Math.max(1, h * 0.012));
     for (const s of [-1, 1]) {
       const ccx = X(s < 0 ? -0.19 : 0.18);
-      const clW = w * 0.28;
+      const clW = w * 0.29;
       const clX = ccx - clW / 2;
-      lampGlow(ccx, clY + clH / 2, clW * (brake ? 0.95 : 0.62), brake ? 0.50 : 0.22);
+      lampGlow(ccx, clY + clH / 2, clW * (brake ? 1.05 : 0.80), brake ? 0.55 : 0.30);
+      // The housing: a slim dark rim the block sits in.
       ctx.fillStyle = '#08090B';
       ctx.beginPath();
-      ctx.roundRect(clX, clY, clW, clH, w * 0.016);
+      ctx.roundRect(clX, clY, clW, clH, w * 0.018);
       ctx.fill();
-      const chambers = detail === 2 ? 3 : detail === 1 ? 2 : 0;
-      if (!chambers) {
-        ctx.fillStyle = brake ? '#E2483A' : '#B03324';
+      const rim = Math.max(1.2, w * 0.006);
+      const bx = clX + rim;
+      const by = clY + rim;
+      const bw = clW - rim * 2;
+      const bh = clH - rim * 2;
+      const blockPath = () => {
         ctx.beginPath();
-        ctx.roundRect(clX + clW * 0.08, clY + clH * 0.18, clW * 0.84, clH * 0.64, w * 0.012);
-        ctx.fill();
-      }
-      const chW = clW / Math.max(1, chambers);
-      // Chamber DIVIDERS (v8 sharpness): hard dark seams between the
-      // chambers and a lit top edge on the housing, so each chamber
-      // reads as its own lens, not a red smear.
-      if (detail === 2 && chambers > 1) {
-        ctx.fillStyle = 'rgba(0,0,0,0.85)';
-        for (let i = 1; i < chambers; i += 1) ctx.fillRect(clX + i * chW - Math.max(0.7, w * 0.0035), clY, Math.max(1.4, w * 0.007), clH);
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx.fillRect(clX, clY, clW, Math.max(1, h * 0.010));
-      }
-      for (let i = 0; i < chambers; i += 1) {
-        const hx = clX + i * chW + chW * 0.10;
-        const hw = chW * 0.80;
-        const ring = ctx.createLinearGradient(0, clY, 0, clY + clH);
-        ring.addColorStop(0, brake ? '#D8402A' : '#A02C1D');
-        ring.addColorStop(1, brake ? '#8E1F10' : '#6E1A10');
-        ctx.fillStyle = ring;
-        ctx.beginPath();
-        ctx.roundRect(hx, clY + clH * 0.10, hw, clH * 0.80, w * 0.010);
-        ctx.fill();
-        const core = ctx.createRadialGradient(hx + hw / 2, clY + clH / 2, 0, hx + hw / 2, clY + clH / 2, hw * 0.55);
-        core.addColorStop(0, brake ? '#FFF3E2' : '#FF9A76');
-        core.addColorStop(0.45, brake ? '#FF8A5E' : '#F0563A');
-        core.addColorStop(1, 'rgba(240,86,58,0)');
+        ctx.roundRect(bx, by, bw, bh, w * 0.014);
+      };
+      // The block itself: one solid glowing mass, lit from the top.
+      const bg3 = ctx.createLinearGradient(0, by, 0, by + bh);
+      bg3.addColorStop(0, brake ? '#FF6A44' : '#E8482C');
+      bg3.addColorStop(0.5, brake ? '#F04427' : '#D92E15');
+      bg3.addColorStop(1, brake ? '#B3240E' : '#9E1C0D');
+      blockPath();
+      ctx.fillStyle = bg3;
+      ctx.fill();
+      if (detail >= 1) {
+        ctx.save();
+        blockPath();
+        ctx.clip();
+        // The hot heart: one wide core per block, cream at the
+        // centre, burning out into the red — the block glows as a
+        // single lamp, not three.
+        const core = ctx.createRadialGradient(ccx, by + bh * 0.44, 0, ccx, by + bh * 0.44, bw * 0.52);
+        core.addColorStop(0, brake ? 'rgba(255,226,188,0.95)' : 'rgba(255,205,160,0.70)');
+        core.addColorStop(0.45, brake ? 'rgba(255,150,92,0.45)' : 'rgba(255,130,80,0.30)');
+        core.addColorStop(1, 'rgba(255,120,70,0)');
         ctx.fillStyle = core;
-        ctx.beginPath();
-        ctx.roundRect(hx + hw * 0.14, clY + clH * 0.24, hw * 0.72, clH * 0.52, w * 0.008);
-        ctx.fill();
-        if (detail === 2) {
-          ctx.fillStyle = 'rgba(255,255,255,0.20)';
-          ctx.beginPath();
-          ctx.moveTo(hx + hw * 0.12, clY + clH * 0.86);
-          ctx.lineTo(hx + hw * 0.52, clY + clH * 0.14);
-          ctx.lineTo(hx + hw * 0.66, clY + clH * 0.14);
-          ctx.lineTo(hx + hw * 0.26, clY + clH * 0.86);
-          ctx.closePath();
-          ctx.fill();
-        }
+        ctx.fillRect(bx, by, bw, bh);
+        // Segmentation by TONE: two soft vertical bands of deeper
+        // red — the block's internal chambers are felt, not drawn.
+        ctx.fillStyle = 'rgba(110,8,0,0.16)';
+        ctx.fillRect(bx + bw * 0.315, by, bw * 0.055, bh);
+        ctx.fillRect(bx + bw * 0.645, by, bw * 0.055, bh);
+        // The lens streak: hard light lying across the block's top.
+        ctx.fillStyle = brake ? 'rgba(255,240,218,0.65)' : 'rgba(255,238,214,0.48)';
+        ctx.fillRect(bx + bw * 0.05, by + bh * 0.13, bw * 0.90, Math.max(1, bh * 0.15));
+        ctx.restore();
       }
     }
   } else if (model.lights === 'BAR') {
@@ -984,7 +1054,7 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
     }
   } else if (model.lights === 'RND') {
     if (detail >= 1) drawPanel(-0.325, 0.335);
-    const lamps = [[-0.262, 0.562, 0.039], [-0.145, 0.557, 0.043], [0.150, 0.554, 0.041], [0.265, 0.559, 0.037]];
+    const lamps = [[-0.262, 0.562, 0.051], [-0.145, 0.557, 0.056], [0.150, 0.554, 0.053], [0.265, 0.559, 0.048]];
     for (const [fx, fy, fr] of lamps) {
       const lx = X(fx);
       const ly = Y(fy);
@@ -1008,7 +1078,7 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
     for (const fx of [-0.27, -0.105, 0.115, 0.28]) {
       const lx = X(fx);
       const ly = Y(0.565);
-      const r = w * 0.033;
+      const r = w * 0.044;
       lampGlow(lx, ly, r * (brake ? 2.6 : 1.8), brake ? 0.5 : 0.22);
       ctx.fillStyle = '#08090B';
       ctx.beginPath();
@@ -1050,65 +1120,122 @@ export function drawCarRearFlat(ctx, cx, baseY, w, color, brake = false, modelNa
   // tuck lands on it. Finned, with twin exhausts (trapezoids;
   // round pipes on the retro roofline).
   const difY = Y(0.685);
+  const difBot = baseY - h * 0.015;
+  // Bumper integration (v12): the valance GROWS out of the bumper
+  // instead of being pasted over it — a body-tone shadow blend
+  // above the seam, a hard seam line, and a hairline of light on
+  // the seam's lower lip.
+  if (detail >= 1) {
+    const blend = ctx.createLinearGradient(0, difY - h * 0.035, 0, difY + h * 0.05);
+    blend.addColorStop(0, 'rgba(10,10,12,0)');
+    blend.addColorStop(0.42, 'rgba(10,10,12,0.38)');
+    blend.addColorStop(1, 'rgba(10,10,12,0)');
+    ctx.fillStyle = blend;
+    ctx.fillRect(X(-0.365), difY - h * 0.035, w * 0.74, h * 0.085);
+    ctx.fillStyle = 'rgba(4,5,6,0.55)';
+    ctx.fillRect(X(-0.36), difY - Math.max(0.6, h * 0.004), w * 0.73, Math.max(1, h * 0.008));
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(X(-0.36), difY + Math.max(0.6, h * 0.006), w * 0.73, Math.max(1, h * 0.006));
+  }
+  // The valance as a SHAPED part (v12): sides tapering inward as
+  // they fall, a shallow rise at the bottom centre — a moulded
+  // diffuser, not a black rectangle. (The v9–v11 roundRect slab
+  // with four hairline fins read at judging size as a slab with
+  // glyphs scratched on it.)
   const dg = ctx.createLinearGradient(0, difY, 0, baseY);
-  dg.addColorStop(0, '#1D1F24');
-  dg.addColorStop(1, '#08090B');
+  dg.addColorStop(0, '#23252B');
+  dg.addColorStop(0.35, '#141519');
+  dg.addColorStop(1, '#07080A');
   ctx.fillStyle = dg;
   ctx.beginPath();
-  ctx.roundRect(X(-0.36), difY, w * 0.73, baseY - difY - h * 0.015, w * 0.02);
+  ctx.moveTo(X(-0.36), difY);
+  ctx.lineTo(X(0.37), difY);
+  ctx.bezierCurveTo(X(0.362), difY + (difBot - difY) * 0.55, X(0.352), difBot - (difBot - difY) * 0.22, X(0.345), difBot);
+  ctx.quadraticCurveTo(X(0.17), difBot - h * 0.012, X(0), difBot - h * 0.016);
+  ctx.quadraticCurveTo(X(-0.17), difBot - h * 0.012, X(-0.345), difBot);
+  ctx.bezierCurveTo(X(-0.352), difBot - (difBot - difY) * 0.22, X(-0.362), difY + (difBot - difY) * 0.55, X(-0.36), difY);
+  ctx.closePath();
   ctx.fill();
   if (detail >= 1) {
-    // Fins with EDGES (v8 sharpness): each fin is a shaped blade —
-    // a lit leading edge and a shadowed trailing edge — not a grey
-    // smudge on the valance.
-    for (let i = 0; i < 4; i += 1) {
-      const fx = cx + (i - 1.5) * w * 0.085;
-      const fw = Math.max(1.4, w * 0.011);
-      ctx.fillStyle = '#2E3138';
-      ctx.fillRect(fx - fw / 2, difY + h * 0.045, fw, h * 0.19);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx.fillRect(fx - fw / 2, difY + h * 0.045, Math.max(0.8, fw * 0.38), h * 0.19);
+    // Aero VANES (v12): five angled strakes between the exhausts —
+    // real blades with thickness, fanned a breath outward at the
+    // bottom, each with a metallic lit edge on the side the light
+    // strikes and a dark trailing face. Wide enough to read as
+    // vanes at judging size, never as lettering.
+    for (let i = -2; i <= 2; i += 1) {
+      const vx = cx + i * w * 0.072;
+      const vw = Math.max(1.6, w * 0.019);
+      const vTop = difY + h * 0.075;
+      const vBot = baseY - h * 0.048;
+      const fan = i * w * 0.010;
+      const vg = ctx.createLinearGradient(0, vTop, 0, vBot);
+      vg.addColorStop(0, '#43464E');
+      vg.addColorStop(1, '#16171B');
+      ctx.fillStyle = vg;
+      ctx.beginPath();
+      ctx.moveTo(vx - vw / 2, vTop);
+      ctx.lineTo(vx + vw / 2, vTop);
+      ctx.lineTo(vx + vw / 2 + fan, vBot);
+      ctx.lineTo(vx - vw / 2 + fan, vBot);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(208,220,232,0.50)';
+      ctx.lineWidth = Math.max(0.8, w * 0.004);
+      ctx.beginPath();
+      ctx.moveTo(vx - vw / 2, vTop);
+      ctx.lineTo(vx - vw / 2 + fan, vBot);
+      ctx.stroke();
     }
   }
   for (const s of [-1, 1]) {
-    const ex = cx + s * w * 0.155;
+    const ex = cx + s * w * 0.245;
     if (model.roof === 'RD') {
+      // Round pipes, but RIMMED (v12): a metallic ring the light
+      // can catch, the bore sunk inside it.
       const ey = Y(0.862);
-      const er = w * 0.031;
+      const er = w * 0.037;
       const eg = ctx.createLinearGradient(0, ey - er, 0, ey + er);
-      eg.addColorStop(0, '#4A4D54');
+      eg.addColorStop(0, '#B4BCC6');
+      eg.addColorStop(0.5, '#565B64');
       eg.addColorStop(1, '#232529');
       ctx.fillStyle = eg;
       ctx.beginPath();
       ctx.arc(ex, ey, er, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#060708';
+      ctx.fillStyle = '#050607';
       ctx.beginPath();
-      ctx.arc(ex, ey, er * 0.62, 0, Math.PI * 2);
+      ctx.arc(ex, ey, er * 0.60, 0, Math.PI * 2);
       ctx.fill();
+      if (detail >= 1) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = Math.max(0.8, w * 0.004);
+        ctx.beginPath();
+        ctx.arc(ex, ey, er * 0.82, Math.PI * 1.15, Math.PI * 1.75);
+        ctx.stroke();
+      }
     } else {
-      const ew = w * 0.088;
-      const ey = difY + h * 0.055;
-      const eh = h * 0.062;
+      // Exhaust SURROUNDS (v12): a defined outlet — metallic rim,
+      // sunk bore — set into the valance outboard of the vanes.
+      const ew = w * 0.115;
+      const ey = difY + h * 0.048;
+      const eh = h * 0.092;
       const eg = ctx.createLinearGradient(0, ey, 0, ey + eh);
-      eg.addColorStop(0, '#43464D');
+      eg.addColorStop(0, '#B4BCC6');
+      eg.addColorStop(0.45, '#565B64');
       eg.addColorStop(1, '#232529');
       ctx.fillStyle = eg;
       ctx.beginPath();
-      ctx.moveTo(ex - ew / 2, ey);
-      ctx.lineTo(ex + ew / 2, ey);
-      ctx.lineTo(ex + ew * 0.40, ey + eh);
-      ctx.lineTo(ex - ew * 0.40, ey + eh);
-      ctx.closePath();
+      ctx.roundRect(ex - ew / 2, ey, ew, eh, w * 0.012);
       ctx.fill();
-      ctx.fillStyle = '#060708';
+      const inset = Math.max(1.2, w * 0.007);
+      ctx.fillStyle = '#050607';
       ctx.beginPath();
-      ctx.moveTo(ex - ew * 0.32, ey + eh * 0.22);
-      ctx.lineTo(ex + ew * 0.32, ey + eh * 0.22);
-      ctx.lineTo(ex + ew * 0.26, ey + eh * 0.82);
-      ctx.lineTo(ex - ew * 0.26, ey + eh * 0.82);
-      ctx.closePath();
+      ctx.roundRect(ex - ew / 2 + inset, ey + inset, ew - inset * 2, eh - inset * 2, w * 0.008);
       ctx.fill();
+      if (detail >= 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillRect(ex - ew / 2 + inset * 1.6, ey + inset * 1.4, ew - inset * 3.2, Math.max(0.8, eh * 0.16));
+      }
     }
   }
 
@@ -1188,9 +1315,27 @@ function paintHeroSprite(color, brake) {
   carBodyPath(g, carCx, carBaseY, w, HERO_MODEL);
   g.clip();
   // Airbrush: a broad soft sweep of light across the deck and crown.
-  airbrush(g, carCx - w * 0.05, y0 + h * 0.30, w * 0.62, '255,255,255', 0.13);
+  airbrush(g, carCx - w * 0.05, y0 + h * 0.30, w * 0.62, '255,255,255', 0.16);
   // Haunch blooms, worked in deeper than the procedural pass.
-  for (const s of [-1, 1]) airbrush(g, carCx + s * w * 0.40, y0 + h * 0.56, w * 0.34, '255,244,224', 0.20);
+  for (const s of [-1, 1]) airbrush(g, carCx + s * w * 0.40, y0 + h * 0.56, w * 0.34, '255,244,224', 0.26);
+  // Clearcoat sweep (v12): one long lacquer reflection across the
+  // rear panel at light height — an elongated sheen pooled over
+  // both haunches, the layer that makes the paint read WET beside
+  // the reference instead of chalky.
+  {
+    g.save();
+    g.translate(carCx, y0 + h * 0.565);
+    g.scale(1, 0.17);
+    const cg = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.54);
+    cg.addColorStop(0, 'rgba(255,246,228,0.26)');
+    cg.addColorStop(0.55, 'rgba(255,246,228,0.12)');
+    cg.addColorStop(1, 'rgba(255,246,228,0)');
+    g.fillStyle = cg;
+    g.beginPath();
+    g.arc(0, 0, w * 0.54, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
   // Sky reflection: a cool band across the roof and deck shoulders.
   const skyRef = g.createLinearGradient(0, y0, 0, y0 + h * 0.30);
   skyRef.addColorStop(0, 'rgba(150,205,250,0.20)');
@@ -1230,7 +1375,10 @@ function paintHeroSprite(color, brake) {
   }
   // Grain: a fine speckle worked over the paint. One shared field,
   // identical in both light states, so the car never shimmers when
-  // the brake state flips.
+  // the brake state flips. (v12: thinned hard — at judging size the
+  // v6 field's dark half read as DUST over the orange, the chalky
+  // half of the matte problem. A whisper remains to break banding;
+  // the gloss layers above do the talking now.)
   if (!grainField) {
     grainField = [];
     for (let i = 0; i < 2400; i += 1) {
@@ -1243,8 +1391,10 @@ function paintHeroSprite(color, brake) {
       });
     }
   }
-  for (const sp of grainField) {
-    g.fillStyle = sp.dark ? `rgba(24,12,6,${sp.a})` : `rgba(255,250,240,${sp.a})`;
+  for (let i = 0; i < grainField.length; i += 2) {
+    const sp = grainField[i];
+    const a = sp.a * (sp.dark ? 0.35 : 0.5);
+    g.fillStyle = sp.dark ? `rgba(24,12,6,${a})` : `rgba(255,250,240,${a})`;
     g.beginPath();
     g.arc(carCx + sp.dx * w, y0 + sp.dy * h, sp.r, 0, Math.PI * 2);
     g.fill();
@@ -2568,32 +2718,70 @@ export function drawRace(ctx, race) {
         else openRuns.push({ lastM: m, lastX: x, secs: [{ m, x }] });
       }
     }
-    ctx.fillStyle = 'rgba(22,20,18,0.40)';
-    for (const run of openRuns) {
+    // Two passes per ribbon (v12): a wide, faint SHOULDER that
+    // feathers the streak into the asphalt, then a narrower, much
+    // darker CORE with a defined read. The v10 single pass (0.40
+    // alpha, 0.0425 half-width) washed out at judging size — the
+    // brake frame's streaks were there but apologetic. The core
+    // stays a ribbon (its width still tracks the strip's own
+    // halfW), so a trail darkens without ever becoming a wedge.
+    const ribbonPath = (pts, factor, floor) => {
       const left = [];
       const right = [];
-      for (const s of run.secs) {
-        const e = entryFor(s.m);
-        if (!e) continue;
-        const cx = e.cxr + s.x * e.halfW * 0.92;
-        const wHalf = Math.max(0.8, e.halfW * 0.0425);
-        left.push([cx - wHalf, e.projY - 0.5]);
-        right.push([cx + wHalf, e.projY - 0.5]);
+      for (const [cx, y, halfW] of pts) {
+        const wHalf = Math.max(floor, halfW * factor);
+        left.push([cx - wHalf, y]);
+        right.push([cx + wHalf, y]);
       }
-      const lastSec = run.secs[run.secs.length - 1];
-      const eN = entryFor(lastSec.m - 1) ?? entryFor(lastSec.m);
-      if (eN && left.length) {
-        const cx = eN.cxr + lastSec.x * eN.halfW * 0.92;
-        const wHalf = Math.max(0.8, eN.halfW * 0.0425);
-        left.push([cx - wHalf, eN.projY + 0.5]);
-        right.push([cx + wHalf, eN.projY + 0.5]);
-      }
-      if (left.length < 2) continue;
       ctx.beginPath();
       ctx.moveTo(left[0][0], left[0][1]);
       for (let i = 1; i < left.length; i += 1) ctx.lineTo(left[i][0], left[i][1]);
       for (let i = right.length - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
       ctx.closePath();
+    };
+    for (const run of openRuns) {
+      let pts = [];
+      for (const s of run.secs) {
+        const e = entryFor(s.m);
+        if (!e) continue;
+        pts.push([e.cxr + s.x * e.halfW * 0.92, e.projY - 0.5, e.halfW]);
+      }
+      const lastSec = run.secs[run.secs.length - 1];
+      const eN = entryFor(lastSec.m - 1) ?? entryFor(lastSec.m);
+      if (eN && pts.length) {
+        pts.push([eN.cxr + lastSec.x * eN.halfW * 0.92, eN.projY + 0.5, eN.halfW]);
+      }
+      if (pts.length < 2) continue;
+      // Centreline smoothing (v12): one point per segment made the
+      // v10 ribbon a chain of straight quads — invisible at 0.40
+      // alpha, but at the darker v12 core every seam stepped, and a
+      // swinging trail read as a zigzag crack instead of rubber.
+      // A light 3-point smooth on the centre, then each span
+      // subdivided in thirds, and the polygon follows a curve.
+      if (pts.length > 2) {
+        const sm = pts.map((p, i) => {
+          if (i === 0 || i === pts.length - 1) return p;
+          const a = pts[i - 1];
+          const b = pts[i + 1];
+          return [(a[0] + p[0] * 2 + b[0]) / 4, p[1], (a[2] + p[2] * 2 + b[2]) / 4];
+        });
+        const sub = [];
+        for (let i = 0; i < sm.length - 1; i += 1) {
+          const p = sm[i];
+          const q = sm[i + 1];
+          sub.push(p);
+          for (const t of [1 / 3, 2 / 3]) {
+            sub.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]);
+          }
+        }
+        sub.push(sm[sm.length - 1]);
+        pts = sub;
+      }
+      ctx.fillStyle = 'rgba(24,22,20,0.20)';
+      ribbonPath(pts, 0.068, 1.2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(16,15,14,0.62)';
+      ribbonPath(pts, 0.046, 0.9);
       ctx.fill();
     }
   }
@@ -2840,14 +3028,18 @@ function drawHeroWind(ctx, race) {
   const { height: H } = VIEW;
   const player = race.player;
   const sp = player.speed / (player.def.topKmh * 1.62);
-  if (sp < 0.55) return;
-  const k = Math.min(1, (sp - 0.55) / 0.45); // 0..1 across the fast band
+  if (sp < 0.50) return;
+  const k = Math.min(1, (sp - 0.50) / 0.50); // 0..1 across the fast band
   const cx = race.heroCx ?? VIEW.width / 2;
   const baseY = H - 142;
   const w = HERO_W;
   const h = w * HERO_H_RATIO;
   const t = race.time;
-  const count = Math.floor(8 + k * 16);
+  // (v12: count, length, alpha and weight caps all raised — at
+  // v11's caps the streaks were present but whispered; Cio asked
+  // for the rush to be SEEN in the action frame. The lines stay
+  // thin, palette-locked and confined to the car's own air.)
+  const count = Math.floor(12 + k * 24);
   ctx.lineCap = 'round';
   for (let i = 0; i < count; i += 1) {
     const seedN = i * 41.3 + 7.7;
@@ -2860,11 +3052,11 @@ function drawHeroWind(ctx, race) {
     const y0 = overRoof
       ? baseY - h - 14 + phase * 36
       : baseY - h * (0.12 + hash01(seedN + 3) * 0.72) + phase * 30;
-    const len = (34 + k * 130) * (0.55 + hash01(seedN + 5) * 0.8) * (0.4 + phase * 0.6);
-    const a = Math.sin(phase * Math.PI) * (0.13 + k * 0.27);
+    const len = (44 + k * 185) * (0.55 + hash01(seedN + 5) * 0.8) * (0.4 + phase * 0.6);
+    const a = Math.sin(phase * Math.PI) * (0.22 + k * 0.40);
     if (a <= 0.01) continue;
     ctx.strokeStyle = i % 3 === 2 ? `rgba(217,242,251,${a})` : `rgba(255,250,238,${a})`;
-    ctx.lineWidth = 1.4 + k * 1.1;
+    ctx.lineWidth = 1.7 + k * 1.5;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x0 + side * len * (overRoof ? 0.35 : 1), y0 + len * (overRoof ? 0.35 : 0.30));

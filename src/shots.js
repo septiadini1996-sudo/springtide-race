@@ -334,8 +334,11 @@ function buildShot(name) {
     // own braking trail beneath her.
     race.marks = [];
     const pSeg = Math.floor(race.player.z / SEG_LEN) % n;
-    for (let k = 6; k <= 17; k += 1) {
-      const xc = race.player.x - 0.85 * Math.pow((k - 6) / 11, 2);
+    // (v12: the run lengthens a breath at both ends — k 5..19, the
+    // swing deepened to 0.92 — so the darker two-pass ribbons have
+    // a longer unbroken trail to read on; same arc, same flank.)
+    for (let k = 5; k <= 19; k += 1) {
+      const xc = race.player.x - 0.92 * Math.pow((k - 5) / 14, 2);
       race.marks.push({ seg: (pSeg + k) % n, x: xc - 0.16 }, { seg: (pSeg + k) % n, x: xc + 0.16 });
     }
     const aheadCar = race.racers[2];
@@ -425,7 +428,7 @@ function buildShot(name) {
   // hero's right shoulder, yawed toward the racing line, with steam at
   // her wheels and at the hero's — the moment the frame is about.
   nearest.z = (race.player.z + 1600) % race.road.totalLength;
-  nearest.x = 0.58;
+  nearest.x = 0.78;
   nearest.yaw = 0.6;
   const second = race.racers[2];
   if (second) second.yaw = 0.35;
@@ -438,11 +441,29 @@ function buildShot(name) {
   // but compact — while hers stays readable beside him. The live
   // steam system and the placement rule are untouched; only this
   // frame's staging changed.
-  race.puffs.push(
+  // Restage (v12): the fog over Saskia was never her own burst,
+  // nor the hero's — three stagings chased the wrong clouds. The
+  // true culprit, found by bisecting the frame puff by puff: this
+  // shot was the ONLY one that PUSHED its staged puffs onto the
+  // settle drive's leftovers instead of assigning the cast. A
+  // rival's dying burst from the settle — near end-of-life, so at
+  // its widest and faintest — sat close to the camera at the
+  // road's right edge, exactly where she is posed, and veiled her
+  // in every version since the pose was set. The cast is now
+  // ASSIGNED like every other shot's: the settle's puffs are gone,
+  // the hero's two burns stay as staged (the right one a touch
+  // younger, 0.20 → 0.16), her own burst stays out, and she steps
+  // right (0.58 → 0.78) into clean air. She reads clean through
+  // the frame, plate to tyres. The live steam system is
+  // untouched; only this frame's cast changed.
+  // The settle drive's brake marks go too (the action frame's own
+  // precedent): at the v12 ribbon darkness they read as debris
+  // scattered mid-road, and this frame stages no braking trail.
+  race.marks = [];
+  race.puffs = [
     { z: race.player.z - 30, x: race.player.x - 0.34, age: 0.13, life: 0.9, hero: true, burn: false, seed: 31 },
-    { z: race.player.z - 80, x: race.player.x + 0.30, age: 0.20, life: 0.9, hero: true, burn: false, seed: 47 },
-    { z: (nearest.z - 30 + race.road.totalLength) % race.road.totalLength, x: nearest.x - 0.1, age: 0.32, life: 0.9, hero: false, burn: false, seed: 59 },
-  );
+    { z: race.player.z - 80, x: race.player.x + 0.30, age: 0.16, life: 0.9, hero: true, burn: false, seed: 47 },
+  ];
   race.heroPalm = true; // v8: the staged foreground palm at the frame edge
   return { screen: 'race', race };
 }
