@@ -1,6 +1,6 @@
 // SPRINGTIDE — entry point. Screens: menu, almanac, race, results.
 // The championship is three cups of four races; the sea is always coming.
-import { VIEW, STEP, PALETTE, FONT, FONT_BODY } from './config.js';
+import { VIEW, STEP } from './config.js';
 import { TRACKS, CUPS } from './tracks.js';
 import { DRIVERS, PARTS } from './cars.js';
 import { createRace, stepRace } from './physics.js';
@@ -19,77 +19,6 @@ addEventListener('keydown', (e) => {
   handleKey(e.code);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-// Touch and mouse: the whole game is tappable. Menus take taps; a race
-// gets on-screen pedals (steer, brake, gas, burn) above the bottom strip.
-const touch = { steerL: false, steerR: false, gas: false, brake: false, burn: false, used: false };
-const PEDALS = [
-  { key: 'steerL', label: '◀', x: 26, y: VIEW.height - 268, w: 98, h: 100 },
-  { key: 'steerR', label: '▶', x: 136, y: VIEW.height - 268, w: 98, h: 100 },
-  { key: 'brake', label: 'BRAKE', x: VIEW.width - 268, y: VIEW.height - 268, w: 112, h: 100 },
-  { key: 'gas', label: 'GAS', x: VIEW.width - 144, y: VIEW.height - 268, w: 118, h: 100 },
-  { key: 'burn', label: 'BURN', x: VIEW.width - 144, y: VIEW.height - 382, w: 118, h: 86 },
-];
-const activePointers = new Map();
-function canvasPos(e) {
-  const r = canvas.getBoundingClientRect();
-  return { x: (e.clientX - r.left) * (VIEW.width / r.width), y: (e.clientY - r.top) * (VIEW.height / r.height) };
-}
-function pedalAt(p) { return PEDALS.find((pd) => p.x >= pd.x && p.x <= pd.x + pd.w && p.y >= pd.y && p.y <= pd.y + pd.h); }
-function syncTouch() {
-  for (const k of Object.keys(touch)) if (k !== 'used') touch[k] = false;
-  for (const key of activePointers.values()) if (key) touch[key] = true;
-}
-canvas.addEventListener('pointerdown', (e) => {
-  touch.used = true;
-  const p = canvasPos(e);
-  if (screen === 'race') {
-    const pd = pedalAt(p);
-    activePointers.set(e.pointerId, pd ? pd.key : null);
-    syncTouch();
-    return;
-  }
-  if (screen === 'menu') {
-    if (p.x < 560 && p.y > 340 && p.y < 395) { race = createRace(TRACKS[0], 7, { raceIndex: 0 }); screen = 'almanac'; }
-    else startRace();
-  } else if (screen === 'almanac') {
-    screen = 'menu';
-  } else if (screen === 'results') {
-    const by = VIEW.height - 58;
-    if (p.y >= by && p.y <= by + 46) {
-      if (p.x >= 606 && p.x <= 796) { champ.raceIndex = (champ.raceIndex + 1) % 12; startRace(); }
-      else if (p.x >= 812 && p.x <= 962) { race = createRace(race.track, race.seed, { raceIndex: champ.raceIndex, standings: champ.standings }); champ.counted = false; screen = 'race'; }
-      else if (p.x >= 978 && p.x <= 1128) screen = 'menu';
-    }
-  }
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!activePointers.has(e.pointerId)) return;
-  const pd = pedalAt(canvasPos(e));
-  activePointers.set(e.pointerId, pd ? pd.key : null);
-  syncTouch();
-});
-const endPointer = (e) => { activePointers.delete(e.pointerId); syncTouch(); };
-canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', endPointer);
-
-function drawTouchPedals() {
-  if (!touch.used || shotName) return;
-  for (const pd of PEDALS) {
-    const on = touch[pd.key];
-    ctx.fillStyle = on ? 'rgba(245,198,29,0.75)' : 'rgba(6,32,68,0.55)';
-    ctx.beginPath();
-    ctx.roundRect(pd.x, pd.y, pd.w, pd.h, 14);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,243,214,0.8)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.font = `${pd.label.length > 1 ? 24 : 40}px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = on ? PALETTE.navyDeep : PALETTE.cream;
-    ctx.fillText(pd.label, pd.x + pd.w / 2, pd.y + pd.h / 2 + (pd.label.length > 1 ? 8 : 14));
-  }
-}
 
 function freshChamp() {
   return {
@@ -157,13 +86,11 @@ function handleKey(code) {
 }
 
 function input() {
-  const steerKeys = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0);
-  const steerTouch = (touch.steerL ? -1 : 0) + (touch.steerR ? 1 : 0);
   return {
-    throttle: !!keys.ArrowUp || !!keys.KeyW || touch.gas,
-    brake: !!keys.ArrowDown || !!keys.KeyS || touch.brake,
-    steer: Math.max(-1, Math.min(1, steerKeys + steerTouch)),
-    burn: !!keys.Space || touch.burn,
+    throttle: !!keys.ArrowUp || !!keys.KeyW,
+    brake: !!keys.ArrowDown || !!keys.KeyS,
+    steer: (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0),
+    burn: !!keys.Space,
   };
 }
 
@@ -206,7 +133,6 @@ function frame(now) {
   else if (screen === 'race' || screen === 'results') {
     drawRace(ctx, race);
     drawHud(ctx, race);
-    if (screen === 'race') drawTouchPedals();
     if (screen === 'results') drawResults(ctx, race, champ);
   }
 }
